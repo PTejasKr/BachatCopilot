@@ -6,7 +6,7 @@ Our next milestone is a reliable public demo of Bill Check. A user should be abl
 
 - **Phase 1** supports live Sarvam extraction for scooter estimates, AC quotes, and general INR bills. Customers can correct extracted fields, choose eligible price changes, and hear a revised negotiation message.
 - **Phase 2** compares the original and revised documents, matches UPI screenshots or bank SMS, saves matched cases to browser-local savings history, and downloads a redacted PDF. The PDF uses reviewed financial extracts with generic line labels.
-- The three synthetic cases passed through the API. The last full run passed **153 backend tests, 4 frontend tests, and the production build**. A desktop and mobile browser walkthrough, real customer bill accuracy, and public deployment still need verification.
+- The three synthetic cases passed through the API. The last full run passed **155 backend tests, 4 frontend tests, and the production build**. A desktop and mobile browser walkthrough, real customer bill accuracy, and public deployment still need verification.
 
 Start from the branch containing this handoff. The feature commits include the code, dependency update, tests, and synthetic fixtures. Keep .env, real bills, keys, and generated output out of Git.
 
@@ -34,7 +34,7 @@ Start from the branch containing this handoff. The feature commits include the c
 | Retail | ₹291.35 | ₹303.15 | ₹11.80 higher |
 | **History across all three** | | | **₹507.00 reductions, ₹11.80 increases, ₹495.20 net reduction** |
 
-**Known case to reproduce** — Sarvam sometimes returned the scooter pickup and miscellaneous charges as both line items and document-level adjustments. The app blocked the unreconciled total, and manual adjustment review resolved it. Check that duplicate extraction cannot silently change the proposed or saved figures. If OCR drops a row entirely, document the gap in the current review flow.
+**Known case to reproduce** — Sarvam sometimes returned the scooter pickup and miscellaneous charges as both line items and document-level adjustments. The app blocked the unreconciled total. Use the review panel to remove duplicate charges or adjustments and add anything the scan missed. A fresh live test of the synthetic revised scooter invoice returned two duplicate adjustments, and the corrected invoice reconciled to ₹1,324.50. Repeat that correction in the desktop and mobile UI and confirm the proposed and saved figures use the reconciled amount.
 
 ## Next build after validation
 
