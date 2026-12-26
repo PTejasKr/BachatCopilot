@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader
 from starlette.concurrency import run_in_threadpool
 
+from bachatcopilot.bill_comparison import compare_documents
 from bachatcopilot.bills import analyze_bill
 from bachatcopilot.common import ROOT, load_corpus, read_json
 from bachatcopilot.demos import load_demo
@@ -94,6 +95,29 @@ def evaluate(scan, actions=None):
         status=analysis["status"], references=[ref for ref in corpus if ref["id"] in source_ids],
         revision=scan.get("revision", -1) + 1,
     )
+
+
+class DocumentComparison(BaseModel):
+    original_id: str = Field(min_length=1, max_length=64)
+    revised_id: str = Field(min_length=1, max_length=64)
+    original_revision: int = Field(ge=0, strict=True)
+    revised_revision: int = Field(ge=0, strict=True)
+    links: dict[str, str] = Field(default_factory=dict, max_length=100)
+
+
+@router.post("/bill-comparison")
+async def compare_scans(selection: DocumentComparison):
+    if selection.original_id == selection.revised_id:
+        raise HTTPException(422, "Upload the original and revised documents separately.")
+    original = scan_by_id(selection.original_id)
+    revised = scan_by_id(selection.revised_id)
+    for scan, revision in ((original, selection.original_revision), (revised, selection.revised_revision)):
+        if scan["status"] != "ready" or scan.get("revision") != revision:
+            raise HTTPException(409, "Review and refresh both documents before comparing.")
+    try:
+        return compare_documents(original["document"], revised["document"], selection.links)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/scans/{scan_id}/choices")

@@ -1,0 +1,97 @@
+{
+  "scooter-estimate": {
+    "lines": [
+      {
+        "description": "Workshop service labour",
+        "quantity": 1,
+        "line_paise": 62000,
+        "unit_paise": 62000
+      },
+      {
+        "description": "Premium seat cover 08303K0PA10, part only",
+        "quantity": 1,
+        "line_paise": 54200,
+        "unit_paise": 54200
+      },
+      {
+        "description": "Pickup fee",
+        "quantity": 1,
+        "line_paise": 9000,
+        "unit_paise": 9000
+      },
+      {
+        "description": "Miscellaneous workshop charge",
+        "quantity": 1,
+        "line_paise": 7250,
+        "unit_paise": 7250
+      }
+    ],
+    "adjustments": [],
+    "total_paise": 132450
+  },
+  "ac-quote": {
+    "lines": [
+      {
+        "description": "Inspection and leak test",
+        "quantity": null,
+        "line_paise": 42500,
+        "unit_paise": null
+      },
+      {
+        "description": "Refrigerant refill",
+        "quantity": null,
+        "line_paise": 225000,
+        "unit_paise": null
+      },
+      {
+        "description": "Indoor unit cleaning",
+        "quantity": null,
+        "line_paise": 65000,
+        "unit_paise": null
+      }
+    ],
+    "adjustments": [
+      {
+        "description": "Service visit discount",
+        "kind": "unallocated_discount",
+        "paise": 15000
+      }
+    ],
+    "total_paise": 317500
+  },
+  "retail-invoice": {
+    "lines": [
+      {
+        "description": "Ruled notebooks",
+        "quantity": 3,
+        "line_paise": 12750,
+        "unit_paise": 4250
+      },
+      {
+        "description": "Packing tape",
+        "quantity": 2,
+        "line_paise": 6500,
+        "unit_paise": 3250
+      },
+      {
+        "description": "A4 envelopes",
+        "quantity": 1,
+        "line_paise": 7500,
+        "unit_paise": 7500
+      }
+    ],
+    "adjustments": [
+      {
+        "description": "GST",
+        "kind": "unallocated_charge",
+        "paise": 4815
+      },
+      {
+        "description": "Invoice discount",
+        "kind": "unallocated_discount",
+        "paise": 1250
+      }
+    ],
+    "total_paise": 30315
+  }
+}

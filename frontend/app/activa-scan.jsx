@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Payment, Comparison } from "./xray-outcome";
 import { decimal, money as formatMoney } from "./ui";
 import { TranslateText } from "./translate";
+import BillRevision from "./bill-revision";
 
 const money = (paise) => paise == null ? "Unread" : formatMoney(paise);
 
@@ -21,7 +22,7 @@ function paise(value) {
   return Number(whole + decimal.padEnd(2, "0"));
 }
 
-export default function ActivaScan({ honda, onStart, showResult, record, locale, target, t, children, initialReplay }) {
+export default function ActivaScan({ honda, onStart, showResult, record, locale, target, t, children, initialReplay, original }) {
   const submitting = useRef(false);
   const replayRequest = useRef(null);
   const [paid,setPaid] = useState("");
@@ -34,6 +35,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
   const [language, setLanguage] = useState("en-IN");
   const [audioError, setAudioError] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [compare, setCompare] = useState(false);
   const id = scan?.scan_id;
   useEffect(() => setLanguage(locale), [locale]);
 
@@ -88,6 +90,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
     setPending(true);
     setError("");
     setScan(null);
+    setCompare(false);
     setEditing(false);
     setPaid("");
     setInspect(null);
@@ -166,16 +169,16 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
   const replayAudio = scan?.mode === "live_replay" && language === "en-IN" && tone === "polite";
   const ready = showResult && scan?.status === "ready" && !editing;
   return (
-    <div className={ready ? "bento-grid live-workspace" : "live-workspace"}>
+    <div className={ready && !original ? "bento-grid live-workspace" : "live-workspace"}>
       <section className="panel live-panel">
-        <h2>{t("Upload a quote","अनुमान अपलोड करें")}</h2>
+        <h2>{original ? t("Upload the revised invoice", "संशोधित बिल अपलोड करें") : t("Upload a quote","अनुमान अपलोड करें")}</h2>
         <p>{t("Use a photo or PDF of an INR estimate or invoice.","रुपये में बने अनुमान या बिल की फ़ोटो या PDF चुनें।")}</p>
         <div className="live-controls">
-          <input aria-label="Estimate or invoice PDF or photo" disabled={access().mode === "demo"} type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFile(event.target.files[0])} />
-          <button type="button" className="primary" disabled={access().mode === "demo" || !file || pending || scan?.status === "processing"} onClick={() => submit(false)}>{t("Send quote to Sarvam","Sarvam को अनुमान भेजें")}</button>
+          <input aria-label={original ? "Revised invoice PDF or photo" : "Original estimate or invoice PDF or photo"} disabled={access().mode === "demo"} type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFile(event.target.files[0])} />
+          <button type="button" className="primary" disabled={access().mode === "demo" || !file || pending || scan?.status === "processing"} onClick={() => submit(false)}>{original ? t("Scan revised invoice", "संशोधित बिल स्कैन करें") : t("Send quote to Sarvam","Sarvam को अनुमान भेजें")}</button>
         </div>
         <small>{access().mode === "demo" ? t("Instant Demo uses sample quotes.","इंस्टेंट डेमो में नमूना अनुमान हैं।") : t("Live uploads go to Sarvam Document AI, which documents a 45-day default retention period. Use a PDF of up to three pages or a JPEG/PNG.","लाइव अपलोड Sarvam Document AI को भेजे जाते हैं। इसकी डिफ़ॉल्ट संग्रह अवधि 45 दिन है। अधिकतम तीन पन्नों का PDF या JPEG/PNG चुनें।")}</small>
-        <details className="bill-samples"><summary>{t("Try a sample","नमूना आज़माएँ")}</summary><div className="live-controls" onClick={event=>{
+        {!original && <details className="bill-samples"><summary>{t("Try a sample","नमूना आज़माएँ")}</summary><div className="live-controls" onClick={event=>{
           if (!event.target.closest("button")) return;
           const picker=event.currentTarget.closest("details");
           picker.open=false;
@@ -194,7 +197,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
             finally { setPending(false); }
           }}>{t("Activa · recorded live scan","Activa · लाइव स्कैन की रिकॉर्डिंग")}</button>
           {children}
-        </div></details>
+        </div></details>}
         {showResult && error && <p role="alert">{error}</p>}
         {showResult && (pending || scan?.status === "processing") && <p role="status">{t("Reading and checking the estimate…","अनुमान पढ़ और जाँच रहे हैं…")}</p>}
         {showResult && scan?.status === "failed" && <p role="alert">{scan.message}</p>}
@@ -237,7 +240,9 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
           </form>
         )}
       </section>
-      {ready && <>
+      {ready && original && <BillRevision key={[original.revision, scan.scan_id, scan.revision].join("/")}
+        original={original} revised={scan} t={t} />}
+      {ready && !original && <>
         <div className="bento-stack scan-findings">
           <Comparison analysis={analysis} t={t} />
           {analysis.line_reductions_paise && <section className="panel" aria-live="polite">
@@ -307,9 +312,18 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
                />}
             {audioError && <p role="alert">Playback failed. The counter-offer text is available above.</p>}
           </section>
+          {scan.mode === "live" && <div className="panel">
+            <button type="button" aria-expanded={compare} onClick={() => setCompare(!compare)}>
+              {t("Compare with a revised invoice", "संशोधित बिल से तुलना करें")}
+            </button>
+          </div>}
           <Payment key={id} id={scan.mode === "live_replay" ? "activa-service" : id} analysis={analysis} record={record} t={t} paid={paid} setPaid={setPaid}/>
         </div>
       </>}
+      {ready && !original && scan.mode === "live" && compare &&
+        <div style={{gridColumn: "1 / -1"}}>
+          <ActivaScan original={scan} onStart={() => {}} showResult locale={locale} target={target} t={t} />
+        </div>}
       {showResult && scan?.trace && <details className="panel scan-trace"><summary>Under the Hood</summary>
         <button type="button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh timings</button>
         <pre>{JSON.stringify(scan.trace, null, 2)}</pre>
