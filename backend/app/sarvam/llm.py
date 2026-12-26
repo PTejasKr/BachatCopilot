@@ -8,9 +8,9 @@ from rapidfuzz import fuzz
 ALIASES = {
     "grip_cover": ["type 2 grip cover", "type two grip cover", "handle grip cover"],
     "cosmetic_polish": ["cosmetic polish", "body polish"],
+    "gas_charging": ["refrigerant refill", "gas refill", "gas charging", "refrigerant recharge"],
     "service_labour": ["scheduled service labour", "service labor", "service labour"],
 }
-SKU = re.compile(r"(?<![A-Z0-9])08301K0PH01(?![A-Z0-9])", re.I)
 ELECTIVE = re.compile(r"\b(?:elective|optional)\b", re.I)
 
 
@@ -34,14 +34,23 @@ def complete(client, name, prompt, properties, max_tokens):
     return result
 
 
+def attach_part_identifiers(rows, corpus):
+    skus = {ref["criteria"]["sku"].upper() for ref in corpus if ref["kind"] == "mrp"}
+    for row in rows:
+        facts = row["facts"]
+        facts.pop("sku", None)
+        words = set(re.findall(r"[A-Z0-9]+", (row["description"] or "").upper()))
+        matching = words & skus
+        if len(matching) == 1:
+            facts["sku"] = matching.pop()
+            if row["quantity"] and facts.get("scope") == "part_only":
+                facts.setdefault("unit", "piece")
+
+
 def map_rows(client, rows):
     unresolved = {}
     for row in rows:
         description = row["description"] or ""
-        if SKU.search(description):
-            row["canonical_key"] = "grip_cover"
-            row["facts"].update(sku="08301K0PH01", unit="piece")
-            continue
         normalized = " ".join(re.findall(r"\w+", ELECTIVE.sub("", description).lower()))
         scores = sorted(
             ((max(fuzz.ratio(normalized, alias) for alias in aliases), key) for key, aliases in ALIASES.items()),
@@ -98,13 +107,13 @@ def scripts_for(analysis, corpus, openers):
     english, hindi = [], []
     for item in analysis["findings"]:
         if item["action"] == "reference":
-            ref = refs[item["references"][0]]
+            ref = refs[item.get("price_reference_id") or item["references"][0]]
             price = rupees(ref["max_paise"])
-            english.append(f"Honda lists part {ref['part_number']} at {price} per unit.")
-            hindi.append(f"Honda की list में part {ref['part_number']} की कीमत {price} प्रति piece है।")
+            english.append(f"{ref['issuer']} lists part {ref['criteria']['sku']} at {price} per unit.")
+            hindi.append(f"{ref['issuer']} की list में part {ref['criteria']['sku']} की कीमत {price} प्रति piece है।")
         if item["action"] == "skip":
-            english.append("Please leave out the cosmetic polish.")
-            hindi.append("कृपया cosmetic polish हटा दीजिए।")
+            english.append("Please leave out the optional work I selected.")
+            hindi.append("कृपया चुना गया वैकल्पिक काम हटा दीजिए।")
     if english:
         total = rupees(analysis["proposed_paise"])
         english.append(f"Please revise the total to {total}.")

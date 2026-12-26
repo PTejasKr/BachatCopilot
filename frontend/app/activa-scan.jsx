@@ -33,11 +33,13 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
   const [tone, setTone] = useState("polite");
   const [language, setLanguage] = useState("en-IN");
   const [audioError, setAudioError] = useState(false);
+  const [editing, setEditing] = useState(false);
   const id = scan?.scan_id;
   useEffect(() => setLanguage(locale), [locale]);
 
   function showReplay(result) {
     setScan(result);
+    setEditing(false);
     setPaid("");
     setInspect(result.analysis?.findings?.find(finding=>finding.references.includes(honda.id))?.id || null);
     setLanguage("en-IN");
@@ -55,7 +57,9 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
   },[initialReplay]);
 
   async function refresh() {
-    if (id) setScan(await read(await request("/api/scans/" + id, { cache: "no-store" })));
+    if (!id) return;
+    const updated = await read(await request("/api/scans/" + id, { cache: "no-store" }));
+    setScan(current => current?.scan_id === id && (current.revision ?? 0) <= (updated.revision ?? 0) ? updated : current);
   }
 
   useEffect(() => {
@@ -84,6 +88,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
     setPending(true);
     setError("");
     setScan(null);
+    setEditing(false);
     setPaid("");
     setInspect(null);
     setAudioError(false);
@@ -114,8 +119,14 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
       const correction = {
         lines: scan.document.lines.map((line) => ({
           id: line.id, description: fields.get(line.id + "-name"),
-          quantity: Number(fields.get(line.id + "-qty")), line_paise: paise(fields.get(line.id + "-amount")),
+          quantity: fields.get(line.id + "-qty") ? Number(fields.get(line.id + "-qty")) : null,
+          unit_paise: fields.get(line.id + "-unit") ? paise(fields.get(line.id + "-unit")) : null,
+          line_paise: paise(fields.get(line.id + "-amount")),
         })),
+        adjustments: scan.document.adjustments?.map((_, index) => ({
+          kind: fields.get("adjustment-kind-" + index),
+          paise: paise(fields.get("adjustment-amount-" + index)),
+        })) ?? [],
         printed_total_paise: paise(fields.get("printed_total")),
       };
       const updated = await read(await request("/api/scans/" + id + "/review", {
@@ -123,6 +134,26 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
       }));
       if (updated.status === "processing") setScan(updated);
       else await refresh();
+      setEditing(false);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function choose(lineId, action) {
+    setPending(true);
+    setError("");
+    setAudioError(false);
+    try {
+      const actions = Object.fromEntries(scan.analysis.findings.map(finding => [finding.id, finding.action]));
+      actions[lineId] = action;
+      const updated = await read(await request("/api/scans/" + id + "/choices", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: scan.revision, actions }),
+      }));
+      setScan(updated);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -133,14 +164,14 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
   const analysis = scan?.analysis;
   const speech = scan?.scripts?.[language]?.[tone];
   const replayAudio = scan?.mode === "live_replay" && language === "en-IN" && tone === "polite";
-  const ready = showResult && scan?.status === "ready";
+  const ready = showResult && scan?.status === "ready" && !editing;
   return (
     <div className={ready ? "bento-grid live-workspace" : "live-workspace"}>
       <section className="panel live-panel">
         <h2>{t("Upload a quote","अनुमान अपलोड करें")}</h2>
-        <p>{t("Use a photo or PDF of an Activa service estimate.","Activa सर्विस अनुमान की फ़ोटो या PDF चुनें।")}</p>
+        <p>{t("Use a photo or PDF of an INR estimate or invoice.","रुपये में बने अनुमान या बिल की फ़ोटो या PDF चुनें।")}</p>
         <div className="live-controls">
-          <input aria-label="Activa estimate PDF or photo" disabled={access().mode === "demo"} type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFile(event.target.files[0])} />
+          <input aria-label="Estimate or invoice PDF or photo" disabled={access().mode === "demo"} type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFile(event.target.files[0])} />
           <button type="button" className="primary" disabled={access().mode === "demo" || !file || pending || scan?.status === "processing"} onClick={() => submit(false)}>{t("Send quote to Sarvam","Sarvam को अनुमान भेजें")}</button>
         </div>
         <small>{access().mode === "demo" ? t("Instant Demo uses sample quotes.","इंस्टेंट डेमो में नमूना अनुमान हैं।") : t("Live uploads go to Sarvam Document AI, which documents a 45-day default retention period. Use a PDF of up to three pages or a JPEG/PNG.","लाइव अपलोड Sarvam Document AI को भेजे जाते हैं। इसकी डिफ़ॉल्ट संग्रह अवधि 45 दिन है। अधिकतम तीन पन्नों का PDF या JPEG/PNG चुनें।")}</small>
@@ -168,20 +199,36 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
         {showResult && (pending || scan?.status === "processing") && <p role="status">{t("Reading and checking the estimate…","अनुमान पढ़ और जाँच रहे हैं…")}</p>}
         {showResult && scan?.status === "failed" && <p role="alert">{scan.message}</p>}
         {showResult && scan?.mode && <p><strong>{{ live: "Live Sarvam scan", live_replay: "Replay of a live Sarvam scan", offline_fixture: "Offline sample scan" }[scan.mode]}</strong></p>}
-        {showResult && scan?.status === "review" && (
+        {ready && scan.mode === "live" && <button type="button" onClick={() => setEditing(true)}>
+          {t("Edit extracted fields", "पढ़े गए विवरण बदलें")}
+        </button>}
+        {showResult && (scan?.status === "review" || (editing && scan?.status === "ready")) && (
           <form onSubmit={review}>
             <h3>Check the extracted amounts</h3>
+            {editing && <button type="button" onClick={() => setEditing(false)} disabled={pending}>Cancel edits</button>}
             <ul>{analysis.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
             {!scan.document.incomplete && scan.document.lines.map((line) => (
               <fieldset key={line.id}>
                 <legend>{line.id}</legend>
                 {scan.crops[line.id] && <img className="scan-crop" src={scan.crops[line.id]} alt="Highlighted printed amount" />}
                 <label>Charge<input name={line.id + "-name"} required maxLength={250} defaultValue={line.description ?? ""} /></label>
-                <label>Quantity<input name={line.id + "-qty"} required type="number" min="1" defaultValue={line.quantity ?? ""} /></label>
+                <label>Quantity<input name={line.id + "-qty"} type="number" min="1" defaultValue={line.quantity ?? ""} /></label>
+                <label>Printed unit price (₹), if shown<input name={line.id + "-unit"} type="number" min="0" step="0.01" defaultValue={line.amount_only || line.unit_paise == null ? "" : decimal(line.unit_paise)} /></label>
                 <label>Amount (₹)<input name={line.id + "-amount"} required type="number" min="0" step="0.01" defaultValue={line.line_paise == null ? "" : decimal(line.line_paise)} /></label>
               </fieldset>
             ))}
-            {!scan.document.incomplete && scan.document.lines.length > 0 && <>
+            {!scan.document.incomplete && scan.document.adjustments?.map((adjustment, index) => (
+              <fieldset key={index}>
+                <legend>{adjustment.description || "Document adjustment"}</legend>
+                <label>Adjustment type<select name={"adjustment-kind-" + index} defaultValue={adjustment.confidence_bps >= 9000 ? adjustment.kind : ""} required>
+                  <option value="" disabled>Check the document</option>
+                  <option value="unallocated_charge">Adds to total</option>
+                  <option value="unallocated_discount">Subtracts from total</option>
+                </select></label>
+                <label>Printed adjustment (₹)<input name={"adjustment-amount-" + index} type="number" min="0" step="0.01" required defaultValue={adjustment.confidence_bps >= 9000 ? decimal(adjustment.paise) : ""} /></label>
+              </fieldset>
+            ))}
+            {!scan.document.incomplete && scan.document.currency === "INR" && scan.document.lines.length > 0 && <>
               {scan.crops.printed_total && <img className="scan-crop" src={scan.crops.printed_total} alt="Highlighted grand total" />}
               <label>Printed total (₹)<input name="printed_total" required type="number" min="0" step="0.01" defaultValue={analysis.original_paise == null ? "" : decimal(analysis.original_paise)} /></label>
               <button disabled={pending}>Confirm and recalculate</button>
@@ -192,23 +239,52 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
       </section>
       {ready && <>
         <div className="bento-stack scan-findings">
-          <Comparison analysis={analysis} t={t} apply={setPaid}/>
+          <Comparison analysis={analysis} t={t} />
+          {analysis.line_reductions_paise && <section className="panel" aria-live="polite">
+            <p>{t("Selected price differences", "चुने गए कीमत के अंतर")} · {money(analysis.line_reductions_paise.reference)}</p>
+            <p>{t("Optional work declined", "हटाया गया वैकल्पिक काम")} · {money(analysis.line_reductions_paise.skip)}</p>
+          </section>}
           <section className="panel">
             <h2>{t("Quote breakdown","अनुमान का विवरण")}</h2>
+            {scan.document.merchant && <p>{scan.document.merchant}{scan.document.document_date && " · " + scan.document.document_date}</p>}
+            {scan.document.currency_assumed && <p>{t("Amounts interpreted as INR. Confirm the currency on the original.", "राशियाँ INR मानी गई हैं। मूल दस्तावेज़ पर मुद्रा जाँचें।")}</p>}
             {scan.document.lines.map((line, index) => {
               const finding = analysis.findings[index];
-              const hasReference = finding.references.includes(honda.id);
+              const references = scan.references?.filter(ref => finding.references.includes(ref.id))
+                ?? (finding.references.includes(honda.id) ? [honda] : []);
+              const hasReference = references.length > 0;
               const crop = scan.crops[line.id] || (scan.mode === "offline_fixture" && line.id === "grip" ? "/evidence/activa-grip-crop.png" : null);
               return <div className="item" key={line.id}>
-                <div><strong>{line.description}</strong><small>{finding.reason}</small></div>
+                <div><strong>{line.description}</strong><small>{finding.reason}</small>
+                  {finding.questions?.map(question => <small key={question}>{question}</small>)}
+                  {scan.mode !== "live_replay" && finding.allowed_actions.length > 1 &&
+                    <label>{t("Your choice", "आपका चुनाव")} <select
+                      aria-label={line.description}
+                      disabled={pending} value={finding.action}
+                      onChange={event => choose(line.id, event.target.value)}>
+                      {finding.allowed_actions.map(action => <option key={action} value={action}>
+                        {{ keep: t("Keep quoted charge", "मूल कीमत रखें"),
+                           reference: t("Request reference price", "संदर्भ कीमत माँगें"),
+                           skip: t("Decline optional work", "वैकल्पिक काम हटाएँ") }[action]}
+                      </option>)}
+                    </select></label>}
+                </div>
                 {crop || hasReference ? <button className="amount" type="button" aria-expanded={inspect === line.id} onClick={() => setInspect(inspect === line.id ? null : line.id)}>{money(line.line_paise)}</button> : <span>{money(line.line_paise)}</span>}
                 {inspect === line.id && <div className="evidence">
                   <h3>{t("Price evidence","कीमत का प्रमाण")}</h3>
                   {crop && <img src={crop} alt="Highlighted quote amount" />}
-                  {hasReference && <><a href={honda.source}>{money(honda.max_paise)} published MRP · Honda</a><small>Part {honda.part_number} · {honda.fitment}</small></>}
+                  {references.map(ref => <div key={ref.id}>
+                    <a href={ref.source}>{ref.issuer} · {ref.anchor}</a>
+                    <small>{[ref.checked_on, ref.part_number, ref.fitment, ref.limitations].filter(Boolean).join(" · ")}</small>
+                    {ref.evidence_screenshot?.status === "captured" && <img src={ref.evidence_screenshot.path} alt={ref.evidence_screenshot.alt} />}
+                  </div>)}
                 </div>}
               </div>;
             })}
+            {scan.document.adjustments?.map((adjustment, index) => <div className="item" key={index}>
+              <span>{adjustment.description || t("Document adjustment", "बिल समायोजन")}</span>
+              <span>{adjustment.kind === "unallocated_discount" ? "−" : "+"}{money(adjustment.paise)}</span>
+            </div>)}
             <details><summary>{t("Translate explanations","स्पष्टीकरण का अनुवाद")}</summary><TranslateText text={scan.document.lines.map((line,i)=>line.description+": "+analysis.findings[i].reason).join("\n")} target={target||"en-IN"} t={t} original={false}/></details>
           </section>
         </div>
@@ -224,10 +300,11 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
             <p lang={language}>{speech}</p>
             {language === "hi-IN" && <p lang="en-IN"><small>{scan.scripts["en-IN"][tone]}</small></p>}
             {replayAudio && <audio controls preload="metadata" aria-label={t("Bulbul counter-offer audio","बुलबुल काउंटर-ऑफ़र ऑडियो")} src="/api/activa-replay/speech" onError={()=>setAudioError(true)}/>}
-            {scan.mode === "live" && <ProtectedAudio key={id + language + tone} controls preload="metadata" aria-label={t("Generate and play Sarvam audio","Sarvam ऑडियो बनाएँ और सुनें")}
-              src={"/api/scans/" + id + "/speech?" + new URLSearchParams({ language, tone })}
+            {scan.mode === "live" && <ProtectedAudio key={[id, scan.revision, language, tone].join("/")} controls preload="metadata" aria-label={t("Generate and play Sarvam audio","Sarvam ऑडियो बनाएँ और सुनें")}
+              onLoadedData={() => { if (!pending) refresh().catch(() => {}); }}
+              src={"/api/scans/" + id + "/speech?" + new URLSearchParams({ language, tone, revision: scan.revision })}
               onError={() => { setAudioError(true); refresh().catch(() => {}); }}
-              onLoadedData={() => refresh().catch(() => {})} onEnded={() => refresh().catch(() => {})} />}
+               />}
             {audioError && <p role="alert">Playback failed. The counter-offer text is available above.</p>}
           </section>
           <Payment key={id} id={scan.mode === "live_replay" ? "activa-service" : id} analysis={analysis} record={record} t={t} paid={paid} setPaid={setPaid}/>

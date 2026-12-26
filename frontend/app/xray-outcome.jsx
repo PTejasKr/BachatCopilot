@@ -5,7 +5,7 @@ import {api,decimal,money} from "./ui";
 export function Comparison({analysis,t,apply}) {
   return <section className="panel comparison"><div><small>{t("Proposed payment","प्रस्तावित भुगतान")}</small><h2>{analysis.original_paise !== analysis.proposed_paise && <del>{money(analysis.original_paise)} </del>}{money(analysis.proposed_paise)}</h2>
     <span className="pill green">{analysis.estimate_reduction_percent}% {t("potential savings","संभावित बचत")}</span></div>
-    <button type="button" onClick={()=>apply(decimal(analysis.proposed_paise))}>{t("Apply savings","बचत लागू करें")}</button></section>;
+    {apply && <button type="button" onClick={()=>apply(decimal(analysis.proposed_paise))}>{t("Use proposed amount","प्रस्तावित राशि इस्तेमाल करें")}</button>}</section>;
 }
 export function Payment({id,analysis,record,t,paid,setPaid}) {
   const [status,setStatus] = useState("");

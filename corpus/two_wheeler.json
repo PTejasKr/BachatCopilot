@@ -23,7 +23,8 @@
     },
     "min_paise": 5400,
     "max_paise": 5400,
-    "red_margin_bps": 0
+    "red_margin_bps": 0,
+    "verified_listing_date": "2026-12-26"
   },
   {
     "id": "honda-activa110-schedule",
@@ -52,6 +53,119 @@
     "anchor": "Honda identifies its genuine spare parts using an MRP label. Match the actual part number and pack.",
     "checked_on": "2026-12-25",
     "kind": "information",
-    "candidate_items": ["air filter", "brake shoes"]
+    "candidate_items": [
+      "air filter",
+      "brake shoes"
+    ]
+  },
+  {
+    "id": "honda-grip-cover-type-1-activa110",
+    "domain": "two_wheeler",
+    "issuer": "Honda Motorcycle & Scooter India",
+    "source": "https://www.honda2wheelersindia.com/accessories/vehicle-accessories/grip-cover-type-1-activa110",
+    "anchor": "Grip Cover Type 1. Published MRP ₹54 per unit including taxes.",
+    "part_number": "08301K0PH00",
+    "fitment": "Listed under Activa 110",
+    "kind": "mrp",
+    "checked_on": "2026-12-26",
+    "verified_listing_date": "2026-12-26",
+    "review_by": "2027-03-25",
+    "criteria": {
+      "sku": "08301K0PH00",
+      "unit": "piece",
+      "scope": "part_only",
+      "tax_basis": "inclusive"
+    },
+    "min_paise": 5400,
+    "max_paise": 5400,
+    "red_margin_bps": 0
+  },
+  {
+    "id": "honda-sponge-type-grip-cover-activa110",
+    "domain": "two_wheeler",
+    "issuer": "Honda Motorcycle & Scooter India",
+    "source": "https://www.honda2wheelersindia.com/accessories/vehicle-accessories/sponge-type-grip-cover-activa110",
+    "anchor": "Sponge Type Grip Cover. Published MRP ₹198 per unit including taxes.",
+    "part_number": "08301K0LH10",
+    "fitment": "Listed under Activa 110",
+    "kind": "mrp",
+    "checked_on": "2026-12-26",
+    "verified_listing_date": "2026-12-26",
+    "review_by": "2027-03-25",
+    "criteria": {
+      "sku": "08301K0LH10",
+      "unit": "piece",
+      "scope": "part_only",
+      "tax_basis": "inclusive"
+    },
+    "min_paise": 19800,
+    "max_paise": 19800,
+    "red_margin_bps": 0
+  },
+  {
+    "id": "honda-body-cover-black-scooter-activa110",
+    "domain": "two_wheeler",
+    "issuer": "Honda Motorcycle & Scooter India",
+    "source": "https://www.honda2wheelersindia.com/accessories/vehicle-accessories/body-cover-black-scooter-activa110",
+    "anchor": "Black Scooter Body Cover. Published MRP ₹471 per unit including taxes.",
+    "part_number": "08303COMM00ZB",
+    "fitment": "Listed under Activa 110",
+    "kind": "mrp",
+    "checked_on": "2026-12-26",
+    "verified_listing_date": "2026-12-26",
+    "review_by": "2027-03-25",
+    "criteria": {
+      "sku": "08303COMM00ZB",
+      "unit": "piece",
+      "scope": "part_only",
+      "tax_basis": "inclusive"
+    },
+    "min_paise": 47100,
+    "max_paise": 47100,
+    "red_margin_bps": 0
+  },
+  {
+    "id": "honda-seat-cover-premium-activa110",
+    "domain": "two_wheeler",
+    "issuer": "Honda Motorcycle & Scooter India",
+    "source": "https://www.honda2wheelersindia.com/accessories/vehicle-accessories/seat-cover-premium-activa110",
+    "anchor": "Premium Seat Cover. Published MRP ₹542 per unit including taxes.",
+    "part_number": "08303K0PA10",
+    "fitment": "Listed under Activa 110",
+    "kind": "mrp",
+    "checked_on": "2026-12-26",
+    "verified_listing_date": "2026-12-26",
+    "review_by": "2027-03-25",
+    "criteria": {
+      "sku": "08303K0PA10",
+      "unit": "piece",
+      "scope": "part_only",
+      "tax_basis": "inclusive"
+    },
+    "min_paise": 54200,
+    "max_paise": 54200,
+    "red_margin_bps": 0
+  },
+  {
+    "id": "honda-seat-cover-economical-activa110",
+    "domain": "two_wheeler",
+    "issuer": "Honda Motorcycle & Scooter India",
+    "source": "https://www.honda2wheelersindia.com/accessories/vehicle-accessories/seat-cover-economical-activa110",
+    "anchor": "Economical Seat Cover. Published MRP ₹272 per unit including taxes.",
+    "part_number": "08303K0PA00",
+    "fitment": "Listed under Activa 110",
+    "kind": "mrp",
+    "checked_on": "2026-12-26",
+    "verified_listing_date": "2026-12-26",
+    "review_by": "2027-03-25",
+    "criteria": {
+      "sku": "08303K0PA00",
+      "unit": "piece",
+      "scope": "part_only",
+      "tax_basis": "inclusive"
+    },
+    "min_paise": 27200,
+    "max_paise": 27200,
+    "red_margin_bps": 0
   }
 ]

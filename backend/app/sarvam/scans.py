@@ -1,8 +1,10 @@
-"""In-memory, expiring Activa scans and server-owned review and speech."""
+"""In-memory, expiring quote scans with server-owned review and speech."""
 
 import asyncio
 import io
+import re
 import time
+from copy import deepcopy
 from datetime import date
 from typing import Annotated, Literal
 from uuid import uuid4
@@ -21,7 +23,7 @@ from bachatcopilot.demos import load_demo
 from . import make_client
 from .evidence import crops
 from .extract import extract_bill, set_line_price
-from .llm import ELECTIVE, draft_openers, map_rows, scripts_for
+from .llm import ELECTIVE, attach_part_identifiers, draft_openers, map_rows, scripts_for
 from .prism import classify
 from .tts import stream_audio
 
@@ -36,13 +38,20 @@ scans = {}
 class CorrectedRow(BaseModel):
     id: str
     description: str = Field(min_length=1, max_length=250, pattern=r"\S")
-    quantity: int = Field(ge=1, le=10000)
+    quantity: int | None = Field(default=None, ge=1, le=10000)
     line_paise: int = Field(ge=0, le=10**10)
+    unit_paise: int | None = Field(default=None, ge=0, le=10**10)
+
+
+class CorrectedAdjustment(BaseModel):
+    kind: Literal["unallocated_charge", "unallocated_discount"]
+    paise: int = Field(ge=0, le=10**10)
 
 
 class Correction(BaseModel):
     lines: list[CorrectedRow] = Field(min_length=1, max_length=100)
     printed_total_paise: int = Field(ge=0, le=10**10)
+    adjustments: list[CorrectedAdjustment] | None = Field(default=None, max_length=50)
 
 
 def scan_by_id(scan_id):
@@ -61,37 +70,51 @@ def elapsed(start):
     return round((time.perf_counter() - start) * 1000)
 
 
-def evaluate(scan):
+class QuoteChoices(BaseModel):
+    revision: int = Field(ge=0, strict=True)
+    actions: dict[str, Literal["keep", "reference", "skip"]]
+
+
+def evaluate(scan, actions=None):
     corpus = load_corpus()
+    if scan["mode"] == "live":
+        corpus = [ref for ref in corpus if ref["kind"] != "mrp"
+                  or ref.get("verified_listing_date")]
     bill = scan["document"]
     as_of = date.fromisoformat(bill["date"]) if scan["mode"] == "offline_fixture" else None
-    analysis = analyze_bill(bill, corpus, as_of=as_of)
+    analysis = analyze_bill(bill, corpus, actions, as_of=as_of)
     if bill.get("incomplete"):
         analysis.update(status="review", issues=["The document was only partially read. Upload it again."],
                         proposed_paise=None, potential_difference_paise=None, estimate_reduction_percent=None, findings=[])
-    elif analysis["status"] == "ready":
-        options = {
-            row["id"]: "reference" if "reference" in row["allowed_actions"] else "skip"
-            for row in analysis["findings"] if {"reference", "skip"}.intersection(row["allowed_actions"])
-        }
-        analysis = analyze_bill(bill, corpus, options, as_of=as_of)
-    scan.update(analysis=analysis, scripts=scripts_for(analysis, corpus, scan.get("openers", {})),
-                status=analysis["status"])
+    if actions and analysis["status"] != "ready":
+        raise ValueError("These selections need a revised tax, discount or fee breakdown.")
+    source_ids = {ref_id for finding in analysis["findings"] for ref_id in finding["references"]}
+    scan.update(
+        analysis=analysis, scripts=scripts_for(analysis, corpus, scan.get("openers", {})),
+        status=analysis["status"], references=[ref for ref in corpus if ref["id"] in source_ids],
+        revision=scan.get("revision", -1) + 1,
+    )
+
+
+@router.post("/scans/{scan_id}/choices")
+async def choose_scan(scan_id: str, choices: QuoteChoices):
+    scan = scan_by_id(scan_id)
+    if scan["status"] != "ready" or scan["mode"] == "live_replay" or scan["revision"] != choices.revision:
+        raise HTTPException(409, "The quote has changed. Refresh before changing selections.")
+    try:
+        evaluate(scan, choices.actions)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    scan["trace"]["speech"] = {}
+    return public(scan)
 
 
 async def run_scan(scan, client, filename, payload, content_type, language):
     trace = scan["trace"]
     try:
         if client is None:
-            saved = read_json(REPLAY) if REPLAY.exists() else None
-            if saved and saved["analysis"]["status"] == "ready":
-                for key in ("document", "analysis", "scripts", "crops", "trace", "status"):
-                    scan[key] = saved[key]
-                scan["mode"] = "live_replay"
-                scan["trace"] = {**scan["trace"], "replay": True}
-            else:
-                scan["document"] = load_demo("activa-service", load_corpus())["document"]
-                evaluate(scan)
+            scan["document"] = load_demo("activa-service", load_corpus())["document"]
+            evaluate(scan)
             return
         start = time.perf_counter()
         bill = await extract_bill(client, filename, payload, content_type, scan["scan_id"], language, trace)
@@ -117,6 +140,7 @@ async def run_scan(scan, client, filename, payload, content_type, language):
 
 async def assess(scan, client):
     bill, trace = scan["document"], scan["trace"]
+    attach_part_identifiers(bill["lines"], load_corpus())
     started = time.perf_counter()
     try:
         await asyncio.to_thread(map_rows, client, bill["lines"])
@@ -126,6 +150,10 @@ async def assess(scan, client):
             evaluate(scan)
             return
     trace["mapping_ms"] = elapsed(started)
+    if bill["domain"] == "ac" and (bill.get("equipment_brand") or "").upper() == "LG":
+        for row in bill["lines"]:
+            if re.search(r"\b(?:gas|refrigerant)\s+(?:re)?(?:fill|charg)", row["description"], re.I):
+                row["facts"].update(brand="LG", service="gas_charging")
     started = time.perf_counter()
     try:
         decisions = await asyncio.to_thread(classify, client, bill["lines"])
@@ -138,7 +166,8 @@ async def assess(scan, client):
     trace.update(prism_ms=elapsed(started), prism=decisions)
     for row in bill["lines"]:
         row["optional_confirmed"] = (
-            row.get("canonical_key") == "cosmetic_polish"
+            bill.get("document_kind") == "estimate"
+            and row.get("canonical_key") == "cosmetic_polish"
             and bool(ELECTIVE.search(row["description"] or ""))
             and decisions.get(row["id"], {}).get("label") == "optional_upsell"
         )
@@ -230,17 +259,30 @@ async def get_scan(scan_id: str):
 @router.post("/scans/{scan_id}/review", status_code=202)
 async def correct_scan(scan_id: str, correction: Correction, background_tasks: BackgroundTasks):
     scan = scan_by_id(scan_id)
-    if scan["status"] != "review" or scan["document"].get("incomplete"):
+    if (scan["status"] not in {"review", "ready"} or scan["mode"] == "live_replay"
+            or scan["document"].get("incomplete")):
         raise HTTPException(409, "This scan cannot be corrected. Upload the document again.")
     bill = scan["document"]
     if [row.id for row in correction.lines] != [row["id"] for row in bill["lines"]]:
         raise HTTPException(422, "Confirm each existing line in order.")
+    adjustments = bill.get("adjustments", [])
+    if correction.adjustments is not None and len(correction.adjustments) != len(adjustments):
+        raise HTTPException(422, "Confirm each existing adjustment in order.")
     client = make_client()
+    if any(row.unit_paise is not None and row.quantity is None for row in correction.lines):
+        raise HTTPException(422, "Enter a quantity when confirming a printed unit price.")
+    scan.setdefault("original_document", deepcopy(bill))
+    scan["trace"]["speech"] = {}
     for original, corrected in zip(bill["lines"], correction.lines, strict=True):
         if original["description"] != corrected.description:
-            original["facts"].pop("scope", None)
+            original["facts"] = {}
         original.update(corrected.model_dump(), confidence_bps=10000)
-        set_line_price(original)
+        original["amount_only"] = corrected.unit_paise is None
+        if original["amount_only"]:
+            set_line_price(original)
+    if correction.adjustments is not None:
+        for original, corrected in zip(adjustments, correction.adjustments, strict=True):
+            original.update(corrected.model_dump(), confidence_bps=10000)
     bill.update(printed_total_paise=correction.printed_total_paise, printed_total_confidence_bps=10000)
     if client is None or analyze_bill(bill, [])["status"] != "ready":
         evaluate(scan)
@@ -252,10 +294,12 @@ async def correct_scan(scan_id: str, correction: Correction, background_tasks: B
 
 @router.get("/scans/{scan_id}/speech")
 async def speech(scan_id: str, language: Literal["en-IN", "hi-IN"] = "en-IN",
-                 tone: Literal["polite", "firm"] = "polite"):
+                 tone: Literal["polite", "firm"] = "polite", revision: int | None = None):
     scan = scan_by_id(scan_id)
     if scan["status"] != "ready":
         raise HTTPException(409, "Review the bill before playing speech.")
+    if revision is not None and revision != scan.get("revision"):
+        raise HTTPException(409, "The counter-offer has changed.")
     client = make_client() if scan["mode"] == "live" else None
     if client is None:
         if scan["mode"] == "live_replay" and (language, tone) == ("en-IN", "polite"):
