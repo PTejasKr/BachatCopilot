@@ -4,7 +4,7 @@
 
 BachatCopilot helps Indian households see how much they have left to spend, check a quote before paying, and recover friends’ shares after a split. Start with a handwritten Activa service estimate. Bill Check shows the quoted charge beside its published price reference and drafts a counter-offer you can read or hear.
 
-[Watch the 15-second checkpoint demo](docs/demo/bachatcopilot-checkpoint-2.mp4) · [Try it locally](#run-locally) · [Sarvam integrations](#sarvam-integrations) · [Indian languages](#indian-languages)
+[Watch the 15-second checkpoint demo](docs/demo/bachatcopilot-checkpoint-2.mp4) · [Try it locally](#run-locally) · [Sarvam integrations](#sarvam-integrations) · [Indian languages](#indian-languages) · [Teammate handoff](pre_collab.md)
 
 ![BachatCopilot Overview showing the amount available to spend, budget categories, and shortcuts for Bill Check and UPI Split](docs/demo/bachatcopilot-overview.webp)
 
@@ -12,7 +12,7 @@ The 15-second video shows the Activa replay and how a ₹180 share goes from pen
 
 ## Try it in 60 seconds
 
-1. **Landing → Bill Check.** Open the recorded Activa scan. The highlighted Type 2 grip cover was quoted at **₹154**. The linked Honda reference is **₹54**. The replay proposes **₹804** against the **₹1,154** quote, a **₹350 potential saving**. Select **Apply savings** to prefill ₹804.00, then save an outcome only after entering what you actually paid.
+1. **Landing → Bill Check.** Open the recorded Activa scan. The highlighted Type 2 grip cover was quoted at **₹154**. The linked Honda reference is **₹54**. The replay proposes **₹804** against the **₹1,154** quote, a **₹350 potential saving**. Enter what you actually paid before saving a self-reported outcome.
 2. **Overview → Split with UPI.** Enter ₹360 and two names, then select **Calculate shares**. Choose your own share and select **Track these shares**. Open **Who owes me → Draft reminder** to preview a ₹180 reminder. Try **Mark settled** and **Undo**. The pending balance changes independently of the original expense and ₹ left to spend.
 3. **Overview → Log expense.** Select **Try voice sample** to review a sample expense, or paste ₹245.50 debited to Swiggy via UPI. Check the amount and category before saving. The Overview updates when you save.
 
@@ -22,13 +22,22 @@ The 15-second video shows the Activa replay and how a ₹180 share goes from pen
 | **Access Code** | Server-key live quote upload, voice transcription, Assistant, translation, and generated speech. For the reminder smoke run, split ₹2,469.12 between two people, track the other share, choose Hindi, then use **Translate with Sarvam** and **Listen**. |
 | **Bring Your Own Key (BYOK)** | Use your own Sarvam key for existing live scans, voice logging, Assistant, translations, and playback in the current browser session. |
 
+## Live Bill Check walkthrough
+
+1. Use Access Code or BYOK. Upload a scooter estimate, AC quote, or general INR bill. Review any flagged amounts before using the comparison.
+2. Select **Compare with a revised invoice** and upload the second document. Pair renamed or repeated lines if they refer to the same item.
+3. Check a redacted UPI screenshot or bank SMS, then confirm the matching evidence. Save the comparison to **Tools → Savings history**. Each payment and document pair is counted once.
+4. Select **Download redacted evidence PDF** while the scans are available. The PDF contains the financial extracts, changes, and payment match status. It omits source images, personal fields, and payment references.
+
+Try the [three labeled synthetic cases](fixtures/phase1-validation/) and see the [expected results and remaining validation](pre_collab.md#teammate-checklist).
+
 ## Sarvam integrations
 
 Six Sarvam products are wired to app actions. The Activa replay shows saved results from a live scan. The automated tests use fixtures or provider mocks.
 
 | Sarvam product | User action and result | Model, API, and code |
 | --- | --- | --- |
-| **Document AI** | **Bill Check → Send quote to Sarvam.** Extracts descriptions, quantities, amounts, and field coordinates from an Activa PDF or photo. Low-confidence or inconsistent totals go to review. | [Document AI extraction](backend/app/sarvam/extract.py) · [Evidence crops](backend/app/sarvam/evidence.py) · [Scan API](backend/app/sarvam/scans.py) |
+| **Document AI** | **Bill Check → Send quote to Sarvam.** Extracts descriptions, quantities, amounts, and field coordinates from a supported estimate or invoice PDF or photo. Low-confidence or inconsistent totals go to review. | [Document AI extraction](backend/app/sarvam/extract.py) · [Evidence crops](backend/app/sarvam/evidence.py) · [Scan API](backend/app/sarvam/scans.py) |
 | **Sarvam Prism** | **Bill Check → Quote breakdown.** Classifies charge rows and supplies probabilities. Python eligibility rules determine whether a row may be removed from the proposed payment. | sarvam-prism · [Prism request and threshold](backend/app/sarvam/prism.py) |
 | **Sarvam 105B** | **Quick Log** structures a voice transcript as an expense. **Bill Check** maps quote labels and drafts counter-offer openers. **Assistant** answers about the monthly budget and can propose changes for review. | sarvam-105b · [Structured chat completion](backend/app/sarvam/llm.py) · [Assistant and voice expense routes](backend/bachatcopilot/assistant.py) |
 | **Saaras** | **Quick Log → Record for Sarvam** and **Assistant → Ask by voice.** Transcribes up to 30 seconds of browser-recorded speech in code-mixed mode. The user can review the result before saving or sending. | saaras:v4, codemix · [Speech-to-text route](backend/bachatcopilot/assistant.py) · [Browser recorder](frontend/app/voice.jsx) |
@@ -85,7 +94,7 @@ flowchart LR
 
 - The ledger, savings, budget preferences, and tracked shares are saved in the browser. FastAPI receives the fields needed for calculations. Sample and personal workspaces use separate storage.
 - Live Sarvam requests follow explicit actions. The Access Code selects the server’s key. BYOK forwards the user’s key for the browser session. The app has no bank login. UPI and WhatsApp handoffs let the user approve payments or send messages in those apps.
-- The live quote pipeline is scoped to Activa estimates and supported reference matches. SMS logging accepts pasted text. Settling a share is a manual tracker action.
+- The live pipeline reviews INR estimates and invoices. Catalog pricing is available for supported reference matches. Matched payment evidence is based on the uploaded or pasted evidence, and savings history is stored in the current browser. Settling a share remains a manual tracker action.
 - In Instant Demo the app uses local calculations, synthetic fixtures, or a recorded replay. Text stays available when a live translation or speech request fails.
 
 ## Run locally
@@ -109,11 +118,11 @@ Open [localhost:3000](http://localhost:3000) and choose **Try instant demo**. Th
 
 ### Verification
 
-The current build passed **129 pytest cases**, **2 tracker tests**, and the Next.js production build. The original 118 pytest cases were retained. New cases cover payment placeholders, duplicate tracking, and repeat settlement.
+The current build passed **153 backend tests**, **4 frontend tests**, and the Next.js production build. Tests cover invoice reconciliation, payment matching, duplicate history entries, and PDF redaction. The three cases use synthetic documents.
 
 ~~~powershell
-python -m pytest -q
-node --test frontend/app/share-state.test.mjs
+python -m pytest -q backend/tests
+node --test frontend/app/share-state.test.mjs frontend/app/savings-history-state.test.mjs
 cd frontend
 npm run build
 ~~~
