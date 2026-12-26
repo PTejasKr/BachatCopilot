@@ -4,6 +4,8 @@ import Home,{Activity,Budgets} from "./dashboard";
 import BudgetSetup from "./budget-setup";
 import BudgetReview from "./budget-review";
 import Xray from "./xray";
+import SavingsHistory from "./savings-history";
+import { recordSavingsCase } from "./savings-history-state.mjs";
 import {ExpenseDetail,QuickLog,Split} from "./forms";
 import Assistant from "./assistant";
 import WorkspacePanel from "./workspace-panel";
@@ -22,6 +24,7 @@ const tools=[
   {id:"bills",icon:"calendar",label:["Bills","बिल"],description:["Manage upcoming bills","आने वाले बिल प्रबंधित करें"]},
   {id:"split",icon:"split",label:["Split a bill","बिल बाँटें"],description:["Calculate and share UPI payments","UPI हिस्से निकालें और साझा करें"]},
   {id:"xray",icon:"scan",label:["Bill Check","बिल जाँच"],description:["Review a quote before paying","भुगतान से पहले अनुमान जाँचें"]},
+  {id:"savings",icon:"wallet",label:["Savings history","बचत का इतिहास"],description:["Review paid invoice comparisons","भुगतान वाले बिलों की तुलना देखें"]},
   {id:"assistant",icon:"spark",label:["Voiced Assistant","आवाज़ वाला सहायक"],description:["Ask about your money or hear a briefing","अपने पैसों के बारे में पूछें या सार सुनें"]},
 ];
 function route(){
@@ -190,6 +193,18 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
       setData(next);
     });
   }
+  async function updateSavingsHistory(update) {
+    return locked(key, () => {
+      const existing = current(key) || data;
+      const records = existing.savingsHistory || [];
+      const updated = update(records);
+      if (updated === records) return false;
+      const next = { ...existing, savingsHistory: updated };
+      localStorage.setItem(key, JSON.stringify(next));
+      setData(next);
+      return true;
+    });
+  }
   async function updateOverview(kind,update) {
     await locked(key,()=>{
       const existing=current(key)||data;
@@ -267,7 +282,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   const panelTitle=panel && ({assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
     category:t("Category details","श्रेणी का विवरण"),review:t("Review budget change","बजट बदलाव की समीक्षा"),
     income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर"),tools:t("Tools","टूल्स"),
-    split:t("Split a bill","बिल बाँटें"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
+    split:t("Split a bill","बिल बाँटें"),savings:t("Savings history","बचत का इतिहास"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
   return <div className="workspace-shell" data-page={tab}>
     <aside className="workspace-sidebar">
     <header className="workspace-header">
@@ -304,7 +319,9 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     {panel&&!budget&&<WorkspacePanel title={panelTitle} view={panel.kind} close={closePanel} t={t}>
       {panel.kind==="tools"&&<ToolsLauncher items={tools} openPanel={launchTool} t={t}/>}
       {panel.kind==="split"&&<Split key={panel.id||"split"} entries={data.state.entries} initialExpense={panel.id} splits={data.splits||[]} updateSplits={updateSplits} mode={mode} locale={hi?"hi-IN":"en-IN"} t={t}/>}
-      {panel.kind==="xray"&&<Xray key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
+      {panel.kind==="xray"&&<Xray key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} saveHistory={sample ? null : entry=>updateSavingsHistory(records=>recordSavingsCase(records,entry))} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
+      {panel.kind==="savings"&&<SavingsHistory records={data.savingsHistory||[]} t={t}
+        remove={id=>updateSavingsHistory(records=>records.filter(row=>row.id!==id))}/>}
       {panel.kind==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={data.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}
         openBudget={()=>{closePanel();openBudget();}} onPersonality={next=>preference(hi,next)} onAction={assistantAction} mode={mode} openAccess={()=>{closePanel();openAccess();}} t={t}
         recordProposal={proposal=>updateProposals(items=>[proposal,...items])} resolveProposal={resolveProposal}/>}

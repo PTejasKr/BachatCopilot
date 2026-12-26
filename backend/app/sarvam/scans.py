@@ -6,6 +6,7 @@ import re
 import time
 from copy import deepcopy
 from datetime import date
+from hashlib import sha256
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -64,7 +65,7 @@ def scan_by_id(scan_id):
 
 
 def public(scan):
-    return {key: value for key, value in scan.items() if key not in {"client", "expires"}}
+    return {key: value for key, value in scan.items() if key not in {"client", "expires", "upload_fingerprint"} and not key.startswith("payment_")}
 
 
 def elapsed(start):
@@ -267,7 +268,7 @@ async def submit_scan(
     scan_id = uuid4().hex
     scan = {"scan_id": scan_id, "status": "processing",
             "mode": "live" if client else "offline_fixture", "expires": now + SCAN_TTL,
-            "trace": {"speech": {}}, "crops": {}}
+            "trace": {"speech": {}}, "crops": {}, "upload_fingerprint": sha256(payload).hexdigest()}
     scans[scan_id] = scan
     # Use a generic name so personal filenames never reach downstream services.
     extension = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}[content_type]

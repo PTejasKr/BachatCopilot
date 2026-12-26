@@ -3,6 +3,7 @@
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, SecretStr
 from app.sarvam import request_key, select_key, valid_code
+from app.sarvam.payment_evidence import router as payment_router
 from app.sarvam.scans import router as scans_router
 
 from .common import load_corpus
@@ -14,6 +15,7 @@ from .demos import DEMO_IDS, load_demo
 
 app = FastAPI(title="BachatCopilot")
 app.include_router(scans_router)
+app.include_router(payment_router)
 app.include_router(finance_router)
 app.include_router(assistant_router)
 app.include_router(translation_router)

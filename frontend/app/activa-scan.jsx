@@ -22,7 +22,7 @@ function paise(value) {
   return Number(whole + decimal.padEnd(2, "0"));
 }
 
-export default function ActivaScan({ honda, onStart, showResult, record, locale, target, t, children, initialReplay, original }) {
+export default function ActivaScan({ honda, onStart, showResult, record, saveHistory, locale, target, t, children, initialReplay, original }) {
   const submitting = useRef(false);
   const replayRequest = useRef(null);
   const [paid,setPaid] = useState("");
@@ -241,7 +241,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
         )}
       </section>
       {ready && original && <BillRevision key={[original.revision, scan.scan_id, scan.revision].join("/")}
-        original={original} revised={scan} t={t} />}
+        original={original} revised={scan} saveHistory={saveHistory} t={t} />}
       {ready && !original && <>
         <div className="bento-stack scan-findings">
           <Comparison analysis={analysis} t={t} />
@@ -322,7 +322,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, locale,
       </>}
       {ready && !original && scan.mode === "live" && compare &&
         <div style={{gridColumn: "1 / -1"}}>
-          <ActivaScan original={scan} onStart={() => {}} showResult locale={locale} target={target} t={t} />
+          <ActivaScan original={scan} saveHistory={saveHistory} onStart={() => {}} showResult locale={locale} target={target} t={t} />
         </div>}
       {showResult && scan?.trace && <details className="panel scan-trace"><summary>Under the Hood</summary>
         <button type="button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh timings</button>

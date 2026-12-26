@@ -113,7 +113,7 @@ export default function Assistant({personality,language,target,snapshot,summary,
       {hasBudget ? <><dl className="briefing-stats">
         <div><dt>{t("Budget left","बजट शेष")}</dt><dd>{money(summary.left)}</dd></div>
         <div><dt>{t("Top category","सबसे बड़ा खर्च")}</dt><dd>{stats?.top_category||"—"}</dd></div>
-        <div><dt>{t("Bill Check savings","बिल जाँच की बचत")}</dt><dd>{money(summary.saved)}</dd></div>
+        <div><dt>{t("Self-reported bill savings","खुद दर्ज की गई बिल बचत")}</dt><dd>{money(summary.saved)}</dd></div>
       </dl>
       {mode!=="demo"&&!brief&&<small>Preparing a live briefing uses Sarvam credits.</small>}
       {brief ? <div aria-live="polite">{brief.result.heading&&<strong>{brief.result.heading}</strong>}<TranslateText text={brief.result.reply_text} source={brief.language} target={target||brief.language} t={t}/><Speech key={brief.id} result={brief.result} language={brief.language} t={t}/></div>

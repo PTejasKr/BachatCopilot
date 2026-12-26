@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { request } from "./session";
 import { money } from "./ui";
+import InvoicePayment from "./invoice-payment";
 
 function signed(paise) {
   if (!paise) return money(0);
@@ -25,10 +26,43 @@ function Line({ scan, id, t }) {
   </div>;
 }
 
-export default function BillRevision({ original, revised, t }) {
+export default function BillRevision({ original, revised, saveHistory, t }) {
   const [links, setLinks] = useState({});
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const selection = () => ({
+    original_id: original.scan_id, revised_id: revised.scan_id,
+    original_revision: original.revision, revised_revision: revised.revision, links,
+  });
+
+  async function downloadReport() {
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      const response = await request("/api/scans/" + revised.scan_id + "/evidence-report", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(selection()),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(typeof data.detail === "string" ? data.detail : "Could not export the comparison.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "bachatcopilot-evidence-report.pdf";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setDownloadError(e.message);
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController();
     async function compare() {
@@ -116,5 +150,25 @@ export default function BillRevision({ original, revised, t }) {
         </label>)}
       </details>
     </>}
+    {result && <div>
+      <button type="button" onClick={downloadReport} disabled={downloading}>
+        {downloading ? t("Preparing report…", "रिपोर्ट तैयार हो रही है…") :
+          t("Download redacted evidence PDF", "निजी जानकारी हटाकर प्रमाण PDF डाउनलोड करें")}
+      </button>
+      <p><small>{t("Includes financial extracts from both documents, highlighted changes and payment match status. Excludes uploaded images and personal fields.",
+        "दोनों बिलों की राशियाँ, बदलाव और भुगतान मिलान की स्थिति शामिल हैं। अपलोड की गई तस्वीरें और निजी जानकारी शामिल नहीं हैं।")}</small></p>
+      {downloadError && <p role="alert">{downloadError}</p>}
+    </div>}
+    <InvoicePayment scan={revised} t={t}
+      saveHistory={result && saveHistory ? async () => {
+        const response = await request("/api/scans/" + revised.scan_id + "/payment/history-entry", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(selection()),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Could not save the comparison.");
+        return saveHistory(data);
+      } : null} />
+
   </section>;
 }

@@ -16,7 +16,7 @@ export function Payment({id,analysis,record,t,paid,setPaid}) {
     try {
       const result = await api("ledger/outcome",{original_paise:analysis.original_paise,paid});
       await record(id,result.saved_paise);
-      setStatus(t("Recorded savings","दर्ज बचत") + " · " + money(result.saved_paise));
+      setStatus(t("Self-reported savings","खुद दर्ज की गई बचत") + " · " + money(result.saved_paise));
     } catch(err){setStatus(err.message)} finally {setBusy(false)}
   }
   return <form className="panel payment-card" onSubmit={save}><label><strong>{t("What did you pay?","आपने कितना चुकाया?")}</strong>
