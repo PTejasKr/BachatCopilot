@@ -38,7 +38,7 @@ scans = {}
 
 
 class CorrectedRow(BaseModel):
-    id: str
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     description: str = Field(min_length=1, max_length=250, pattern=r"\S")
     quantity: int | None = Field(default=None, ge=1, le=10000)
     line_paise: int = Field(ge=0, le=10**10)
@@ -46,11 +46,14 @@ class CorrectedRow(BaseModel):
 
 
 class CorrectedAdjustment(BaseModel):
+    source_index: int | None = Field(default=None, ge=0, lt=50, strict=True)
+    description: str | None = Field(default=None, max_length=250)
     kind: Literal["unallocated_charge", "unallocated_discount"]
     paise: int = Field(ge=0, le=10**10)
 
 
 class Correction(BaseModel):
+    revision: int | None = Field(default=None, ge=0, strict=True)
     lines: list[CorrectedRow] = Field(min_length=1, max_length=100)
     printed_total_paise: int = Field(ge=0, le=10**10)
     adjustments: list[CorrectedAdjustment] | None = Field(default=None, max_length=50)
@@ -287,28 +290,59 @@ async def correct_scan(scan_id: str, correction: Correction, background_tasks: B
     if (scan["status"] not in {"review", "ready"} or scan["mode"] == "live_replay"
             or scan["document"].get("incomplete")):
         raise HTTPException(409, "This scan cannot be corrected. Upload the document again.")
-    bill = scan["document"]
-    if [row.id for row in correction.lines] != [row["id"] for row in bill["lines"]]:
+    if correction.revision is not None and correction.revision != scan["revision"]:
+        raise HTTPException(409, "The bill changed. Refresh it before confirming edits.")
+
+    previous = scan["document"]
+    bill = deepcopy(previous)
+    old_lines = {row["id"]: row for row in bill["lines"]}
+    old_adjustments = bill.get("adjustments", [])
+    existing_ids = [row.id for row in correction.lines if row.id is not None]
+    structural_edit = correction.revision is not None
+    if not structural_edit and [row.id for row in correction.lines] != list(old_lines):
         raise HTTPException(422, "Confirm each existing line in order.")
-    adjustments = bill.get("adjustments", [])
-    if correction.adjustments is not None and len(correction.adjustments) != len(adjustments):
-        raise HTTPException(422, "Confirm each existing adjustment in order.")
-    client = make_client()
+    if len(set(existing_ids)) != len(existing_ids) or set(existing_ids) - old_lines.keys():
+        raise HTTPException(422, "Each existing line can appear only once.")
     if any(row.unit_paise is not None and row.quantity is None for row in correction.lines):
         raise HTTPException(422, "Enter a quantity when confirming a printed unit price.")
-    scan.setdefault("original_document", deepcopy(bill))
-    scan["trace"]["speech"] = {}
-    for original, corrected in zip(bill["lines"], correction.lines, strict=True):
-        if original["description"] != corrected.description:
-            original["facts"] = {}
-        original.update(corrected.model_dump(), confidence_bps=10000)
-        original["amount_only"] = corrected.unit_paise is None
-        if original["amount_only"]:
-            set_line_price(original)
+
+    revised_lines = []
+    for corrected in correction.lines:
+        if corrected.id is None:
+            row = {"id": "manual-" + uuid4().hex, "facts": {}, "added_in_review": True}
+        else:
+            row = old_lines[corrected.id]
+            if row["description"] != corrected.description:
+                row["facts"] = {}
+                row.pop("canonical_key", None)
+                row.pop("optional_confirmed", None)
+        row.update(corrected.model_dump(exclude={"id"}), confidence_bps=10000)
+        row["amount_only"] = corrected.unit_paise is None
+        if row["amount_only"]:
+            set_line_price(row)
+        revised_lines.append(row)
+
     if correction.adjustments is not None:
-        for original, corrected in zip(adjustments, correction.adjustments, strict=True):
-            original.update(corrected.model_dump(), confidence_bps=10000)
-    bill.update(printed_total_paise=correction.printed_total_paise, printed_total_confidence_bps=10000)
+        indexes = [adj.source_index for adj in correction.adjustments]
+        if not structural_edit:
+            if len(indexes) != len(old_adjustments):
+                raise HTTPException(422, "Confirm each existing adjustment in order.")
+            indexes = list(range(len(indexes)))
+        retained = [index for index in indexes if index is not None]
+        if len(set(retained)) != len(retained) or any(index >= len(old_adjustments) for index in retained):
+            raise HTTPException(422, "Each existing adjustment can appear only once.")
+        revised_adjustments = []
+        for index, corrected in zip(indexes, correction.adjustments, strict=True):
+            item = old_adjustments[index] if index is not None else {"added_in_review": True}
+            item.update(corrected.model_dump(exclude={"source_index"}, exclude_none=True), confidence_bps=10000)
+            revised_adjustments.append(item)
+        bill["adjustments"] = revised_adjustments
+    bill.update(lines=revised_lines, printed_total_paise=correction.printed_total_paise,
+                printed_total_confidence_bps=10000)
+    client = make_client()
+    scan.setdefault("original_document", previous)
+    scan["document"] = bill
+    scan["trace"]["speech"] = {}
     if client is None or analyze_bill(bill, [])["status"] != "ready":
         evaluate(scan)
     else:

@@ -202,3 +202,70 @@ def test_ac_scan_uses_manufacturer_guidance(monkeypatch):
     assert scan["status"] == "ready"
     assert scan["analysis"]["findings"][0]["references"] == ["lg-leak-check"]
     assert scan["analysis"]["findings"][0]["allowed_actions"] == ["keep"]
+
+
+def test_review_recovers_missing_charge_and_removes_double_counted_adjustment(monkeypatch):
+    from time import monotonic
+
+    from app.sarvam.scans import scans
+    from bachatcopilot.common import ROOT, read_json
+
+    expected = read_json(ROOT / "fixtures/phase1-validation/revised-expected.json")["scooter-estimate"]
+    rows = expected["lines"]
+    extracted = [{**row, "id": f"line-{index}", "confidence_bps": 10000, "facts": {}}
+                 for index, row in enumerate(rows)]
+    # The pickup line is missing, and the miscellaneous line appeared again as a fee.
+    extracted.pop(2)
+    duplicate = {"kind": "unallocated_charge", "paise": 7250, "confidence_bps": 9900,
+                 "description": "Miscellaneous workshop charge"}
+    document = {"domain": "two_wheeler", "currency": "INR", "document_kind": "invoice",
+                "lines": extracted, "adjustments": [duplicate],
+                "printed_total_paise": expected["total_paise"], "printed_total_confidence_bps": 10000}
+    response_before = analyze_bill(document, [])
+    assert response_before["status"] == "review"
+    scan_id = "review-missed-scooter-charge"
+    monkeypatch.setitem(scans, scan_id, {"scan_id": scan_id, "revision": 0, "expires": monotonic() + 60,
+                                       "mode": "live", "status": "review", "document": document, "trace": {}})
+    payload = {"revision": 0, "lines": [{"id": "line-0", **rows[0]}, {"id": "line-1", **rows[1]},
+                                     {"id": None, **rows[2]}, {"id": "line-3", **rows[3]}],
+               "adjustments": [], "printed_total_paise": expected["total_paise"]}
+    with TestClient(app) as client:
+        path = "/api/scans/" + scan_id
+        bad = {**payload, "lines": [{**payload["lines"][0], "id": "invented"}]}
+        assert client.post(path + "/review", json=bad).status_code == 422
+        assert client.post(path + "/review", json=payload).status_code == 202
+        saved = client.get(path).json()
+        assert saved["status"] == "ready"
+        assert saved["analysis"]["computed_paise"] == 132450
+        assert saved["document"]["adjustments"] == []
+        manual_row = saved["document"]["lines"][2]
+        assert manual_row["id"].startswith("manual-")
+        assert manual_row["added_in_review"] and manual_row["facts"] == {}
+        assert saved["original_document"]["adjustments"] == [duplicate]
+        assert len(saved["original_document"]["lines"]) == 3
+        assert client.post(path + "/review", json=payload).status_code == 409
+
+
+def test_review_removes_duplicate_line_and_adds_missing_discount(monkeypatch):
+    from time import monotonic
+
+    from app.sarvam.scans import scans
+
+    line = {"id": "first", "description": "Service labour", "quantity": 1, "unit_paise": 20000,
+            "line_paise": 20000, "confidence_bps": 10000, "facts": {}}
+    document = {"domain": "general", "currency": "INR", "lines": [line, {**line, "id": "duplicate"}],
+                "adjustments": [], "printed_total_paise": 18000, "printed_total_confidence_bps": 10000}
+    scan_id = "review-duplicate-line"
+    monkeypatch.setitem(scans, scan_id, {"scan_id": scan_id, "revision": 1, "expires": monotonic() + 60,
+                                       "mode": "live", "status": "review", "document": document, "trace": {}})
+    payload = {"revision": 1, "lines": [line], "adjustments": [
+        {"source_index": None, "kind": "unallocated_discount", "description": "Printed coupon", "paise": 2000}
+    ], "printed_total_paise": 18000}
+    with TestClient(app) as client:
+        path = "/api/scans/" + scan_id
+        assert client.post(path + "/review", json=payload).status_code == 202
+        saved = client.get(path).json()
+        assert saved["status"] == "ready"
+        assert saved["analysis"]["computed_paise"] == 18000
+        assert [row["id"] for row in saved["document"]["lines"]] == ["first"]
+        assert saved["document"]["adjustments"][0]["added_in_review"] is True

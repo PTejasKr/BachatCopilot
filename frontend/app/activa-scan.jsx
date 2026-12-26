@@ -4,9 +4,10 @@ import {access, request} from "./session";
 
 import { useEffect, useRef, useState } from "react";
 import { Payment, Comparison } from "./xray-outcome";
-import { decimal, money as formatMoney } from "./ui";
+import { money as formatMoney } from "./ui";
 import { TranslateText } from "./translate";
 import BillRevision from "./bill-revision";
+import BillReview from "./bill-review";
 
 const money = (paise) => paise == null ? "Unread" : formatMoney(paise);
 
@@ -14,12 +15,6 @@ async function read(response) {
   const data = await response.json();
   if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Check the document fields and retry.");
   return data;
-}
-
-function paise(value) {
-  if (!/^\d+(\.\d{1,2})?$/.test(value)) throw new Error("Enter rupees with up to two decimal places.");
-  const [whole, decimal = ""] = value.split(".");
-  return Number(whole + decimal.padEnd(2, "0"));
 }
 
 export default function ActivaScan({ honda, onStart, showResult, record, saveHistory, locale, target, t, children, initialReplay, original }) {
@@ -113,25 +108,10 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
     }
   }
 
-  async function review(event) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
+  async function review(correction) {
     setPending(true);
     setError("");
     try {
-      const correction = {
-        lines: scan.document.lines.map((line) => ({
-          id: line.id, description: fields.get(line.id + "-name"),
-          quantity: fields.get(line.id + "-qty") ? Number(fields.get(line.id + "-qty")) : null,
-          unit_paise: fields.get(line.id + "-unit") ? paise(fields.get(line.id + "-unit")) : null,
-          line_paise: paise(fields.get(line.id + "-amount")),
-        })),
-        adjustments: scan.document.adjustments?.map((_, index) => ({
-          kind: fields.get("adjustment-kind-" + index),
-          paise: paise(fields.get("adjustment-amount-" + index)),
-        })) ?? [],
-        printed_total_paise: paise(fields.get("printed_total")),
-      };
       const updated = await read(await request("/api/scans/" + id + "/review", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(correction),
       }));
@@ -202,42 +182,12 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
         {showResult && (pending || scan?.status === "processing") && <p role="status">{t("Reading and checking the estimate…","अनुमान पढ़ और जाँच रहे हैं…")}</p>}
         {showResult && scan?.status === "failed" && <p role="alert">{scan.message}</p>}
         {showResult && scan?.mode && <p><strong>{{ live: "Live Sarvam scan", live_replay: "Replay of a live Sarvam scan", offline_fixture: "Offline sample scan" }[scan.mode]}</strong></p>}
-        {ready && scan.mode === "live" && <button type="button" onClick={() => setEditing(true)}>
+        {ready && scan.mode !== "live_replay" && <button type="button" onClick={() => setEditing(true)}>
           {t("Edit extracted fields", "पढ़े गए विवरण बदलें")}
         </button>}
         {showResult && (scan?.status === "review" || (editing && scan?.status === "ready")) && (
-          <form onSubmit={review}>
-            <h3>Check the extracted amounts</h3>
-            {editing && <button type="button" onClick={() => setEditing(false)} disabled={pending}>Cancel edits</button>}
-            <ul>{analysis.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
-            {!scan.document.incomplete && scan.document.lines.map((line) => (
-              <fieldset key={line.id}>
-                <legend>{line.id}</legend>
-                {scan.crops[line.id] && <img className="scan-crop" src={scan.crops[line.id]} alt="Highlighted printed amount" />}
-                <label>Charge<input name={line.id + "-name"} required maxLength={250} defaultValue={line.description ?? ""} /></label>
-                <label>Quantity<input name={line.id + "-qty"} type="number" min="1" defaultValue={line.quantity ?? ""} /></label>
-                <label>Printed unit price (₹), if shown<input name={line.id + "-unit"} type="number" min="0" step="0.01" defaultValue={line.amount_only || line.unit_paise == null ? "" : decimal(line.unit_paise)} /></label>
-                <label>Amount (₹)<input name={line.id + "-amount"} required type="number" min="0" step="0.01" defaultValue={line.line_paise == null ? "" : decimal(line.line_paise)} /></label>
-              </fieldset>
-            ))}
-            {!scan.document.incomplete && scan.document.adjustments?.map((adjustment, index) => (
-              <fieldset key={index}>
-                <legend>{adjustment.description || "Document adjustment"}</legend>
-                <label>Adjustment type<select name={"adjustment-kind-" + index} defaultValue={adjustment.confidence_bps >= 9000 ? adjustment.kind : ""} required>
-                  <option value="" disabled>Check the document</option>
-                  <option value="unallocated_charge">Adds to total</option>
-                  <option value="unallocated_discount">Subtracts from total</option>
-                </select></label>
-                <label>Printed adjustment (₹)<input name={"adjustment-amount-" + index} type="number" min="0" step="0.01" required defaultValue={adjustment.confidence_bps >= 9000 ? decimal(adjustment.paise) : ""} /></label>
-              </fieldset>
-            ))}
-            {!scan.document.incomplete && scan.document.currency === "INR" && scan.document.lines.length > 0 && <>
-              {scan.crops.printed_total && <img className="scan-crop" src={scan.crops.printed_total} alt="Highlighted grand total" />}
-              <label>Printed total (₹)<input name="printed_total" required type="number" min="0" step="0.01" defaultValue={analysis.original_paise == null ? "" : decimal(analysis.original_paise)} /></label>
-              <button disabled={pending}>Confirm and recalculate</button>
-              {scan.mode==="live"&&<small>Confirming can send the corrected quote rows to Sarvam for analysis.</small>}
-            </>}
-          </form>
+          <BillReview key={id + "/" + scan.revision} scan={scan} pending={pending}
+            cancel={editing ? () => setEditing(false) : null} onReview={review} onError={setError} t={t} />
         )}
       </section>
       {ready && original && <BillRevision key={[original.revision, scan.scan_id, scan.revision].join("/")}
