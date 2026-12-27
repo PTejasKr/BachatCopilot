@@ -8,7 +8,7 @@ BachatCopilot helps Indian households see how much they have left to spend, chec
 
 ![BachatCopilot Overview showing the amount available to spend, budget categories, and shortcuts for Bill Check and UPI Split](docs/demo/bachatcopilot-overview.webp)
 
-The 15-second video shows the Activa replay and how a ₹180 share goes from pending to settled. Instant Demo runs locally without an API key or Sarvam credits. The public app URL will be added after deployment.
+The 15-second video shows the Activa replay and how a ₹180 share goes from pending to settled. Instant Demo runs locally without an API key or Sarvam credits. A public URL still needs deployment. See the [deployment guide](docs/DEPLOYMENT.md).
 
 ## Try it in 60 seconds
 

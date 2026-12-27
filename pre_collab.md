@@ -6,7 +6,7 @@ Our next milestone is a reliable public demo of Bill Check. A user should be abl
 
 - **Phase 1** supports live Sarvam extraction for scooter estimates, AC quotes, and general INR bills. Customers can correct extracted fields, choose eligible price changes, and hear a revised negotiation message.
 - **Phase 2** compares the original and revised documents, matches UPI screenshots or bank SMS, saves matched cases to browser-local savings history, and downloads a redacted PDF. The PDF uses reviewed financial extracts with generic line labels.
-- The three synthetic cases passed through the API. The last full run passed **155 backend tests, 4 frontend tests, and the production build**. A desktop and mobile browser walkthrough, real customer bill accuracy, and public deployment still need verification.
+- The three synthetic cases passed through the API and through Chromium with live Sarvam and SMS evidence. Scooter and AC were checked at desktop width, and retail at a mobile viewport. A real retail PDF also went through live extraction one invoice at a time. The three printed totals agreed with the source and needed explicit review. A real estimate-to-revised-invoice pair and the public deployment remain open.
 
 Start from the branch containing this handoff. The feature commits include the code, dependency update, tests, and synthetic fixtures. Keep .env, real bills, keys, and generated output out of Git.
 
@@ -14,8 +14,8 @@ Start from the branch containing this handoff. The feature commits include the c
 
 | Owner | First task | Completion check |
 | --- | --- | --- |
-| **Teammate** | Own the end-to-end browser walkthrough and real-bill validation below. Fix reproducible Bill Check issues and add tests that capture each failure. | Leave a short test record with device, file type, expected and observed amounts, corrections needed, and links to fixes. |
-| **Project lead** | Set up a public test deployment and update the demo recording. | A fresh mobile browser can open the app, use the labeled replay, and complete an authorized live scan. |
+| **Teammate** | Repeat the walkthrough on a physical phone and validate a consented, redacted estimate and revised invoice from the same job. | Leave a short test record with device, file type, expected and observed amounts, corrections needed, and links to fixes. |
+| **Project lead** | Publish using the [deployment guide](docs/DEPLOYMENT.md) and update the demo recording. | A fresh mobile browser can open the app, use the labeled replay, and complete an authorized live scan. |
 | **Next build** | Add spoken quote versus written estimate after the comparison flow is stable. Work on a separate branch so it can be tested independently. | A confirmed voice recap can be compared to a written quote, with transcript evidence and an exact amount difference. |
 
 ## Teammate checklist
