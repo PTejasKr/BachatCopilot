@@ -178,6 +178,10 @@ button.expense-row:hover, button.category-row:hover { border-color: var(--line);
   border-radius: 18px;
   box-shadow: 0 22px 65px #0008;
 }
+.buy-smart { display: grid; gap: 12px; }
+.buy-smart fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.buy-smart details { margin-block: 12px; }
+.buy-smart form + .pair { margin-top: 12px; }
 .workspace-panel[data-view="split"] .single-tool { max-width: none; }
 .workspace-panel[data-view="split"] .tool-grid { margin-top: 0; }
 .tools-launcher { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 0; margin: 0; list-style: none; }
@@ -214,7 +218,7 @@ button.expense-row:hover, button.category-row:hover { border-color: var(--line);
 
 @media (min-width: 821px) {
   .workspace-nav .tools-trigger { display: none; }
-  .workspace-panel:is([data-view="split"],[data-view="xray"]) {
+  .workspace-panel:is([data-view="split"],[data-view="xray"],[data-view="buy-smart"]) {
     width: min(56rem, calc(100% - 32px));
     height: fit-content;
     max-height: calc(100dvh - 32px);

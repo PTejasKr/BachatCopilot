@@ -9,6 +9,7 @@ import { recordSavingsCase } from "./savings-history-state.mjs";
 import {ExpenseDetail,QuickLog,Split} from "./forms";
 import Assistant from "./assistant";
 import UniversalInput from "./universal-input";
+import BuySmart from "./buy-smart";
 import WorkspacePanel from "./workspace-panel";
 import OverviewRecords from "./overview-records";
 import {initialOverview} from "./overview-data";
@@ -23,6 +24,7 @@ const prefs="bachat.preferences.v1";
 const tabs=[["dashboard","Overview","अवलोकन","home"],["activity","Transactions","लेनदेन","adjust"],["budgets","Budgets","बजट","wallet"]];
 const tools=[
   {id:"intake",icon:"plus",label:["Universal input","सभी तरह के इनपुट"],description:["Start with text, voice, a bill, or a payment screenshot","टेक्स्ट, आवाज़, बिल या भुगतान स्क्रीनशॉट से शुरू करें"]},
+  {id:"buy-smart",icon:"wallet",label:["Buy Smart","स्मार्ट खरीद"],description:["Compare a product listing with other offers","प्रोडक्ट की कीमत दूसरे ऑफ़र से मिलाएँ"]},
   {id:"bills",icon:"calendar",label:["Bills","बिल"],description:["Manage upcoming bills","आने वाले बिल प्रबंधित करें"]},
   {id:"split",icon:"split",label:["Split a bill","बिल बाँटें"],description:["Calculate and share UPI payments","UPI हिस्से निकालें और साझा करें"]},
   {id:"xray",icon:"scan",label:["Bill Check","बिल जाँच"],description:["Review a quote before paying","भुगतान से पहले अनुमान जाँचें"]},
@@ -276,8 +278,10 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     const routeLink=panel?.routeLink;
     if (choice==="split" || choice==="tracked") {
       setPanel({kind:"split",routeLink,draft:{...draft,tracked:choice==="tracked"}});
-    } else if (choice==="assistant" || choice==="link") {
-      const question=choice==="link" ? t("What can I afford to spend on this purchase?", "इस खरीद पर मैं कितना खर्च कर सकता हूँ?") : draft.text;
+    } else if (choice==="link") {
+      setPanel({kind:"buy-smart",routeLink,link:draft.link});
+    } else if (choice==="assistant" || choice==="budget") {
+      const question=choice==="budget" ? t("What can I afford to spend on this purchase?", "इस खरीद पर मैं कितना खर्च कर सकता हूँ?") : draft.text;
       setPanel({kind:"assistant",routeLink,subject:{question}});
     } else {
       setPanel({kind:"xray",routeLink,draft:{...draft,intent:choice}});
@@ -297,7 +301,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   function dismissProposal(proposal) {
     resolveProposal(proposal,"dismissed").catch(err=>setError(err.message));
   }
-  const panelTitle=panel && ({intake:t("Universal input","सभी तरह के इनपुट"),assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
+  const panelTitle=panel && ({intake:t("Universal input","सभी तरह के इनपुट"),"buy-smart":t("Buy Smart","स्मार्ट खरीद"),assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
     category:t("Category details","श्रेणी का विवरण"),review:t("Review budget change","बजट बदलाव की समीक्षा"),
     income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर"),tools:t("Tools","टूल्स"),
     split:t("Split a bill","बिल बाँटें"),savings:t("Savings history","बचत का इतिहास"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
@@ -336,6 +340,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     {tab==="budgets"&&<Budgets summary={data.summary} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} onCategory={openCategory} openAssistant={openAssistant}/>}
     {panel&&!budget&&<WorkspacePanel title={panelTitle} view={panel.kind} close={closePanel} t={t}>
       {panel.kind==="tools"&&<ToolsLauncher items={tools} openPanel={launchTool} t={t}/>}
+      {panel.kind==="buy-smart"&&<BuySmart initialLink={panel.link} t={t} mode={mode} openAccess={()=>{closePanel();openAccess();}}/>}
       {panel.kind==="intake"&&<UniversalInput t={t} mode={mode} onRoute={routeIntake} openAccess={()=>{closePanel();openAccess();}}/>}
       {panel.kind==="split"&&<Split initialDraft={panel.draft} key={panel.id||"split"} entries={data.state.entries} initialExpense={panel.id} splits={data.splits||[]} updateSplits={updateSplits} mode={mode} locale={hi?"hi-IN":"en-IN"} t={t}/>}
       {panel.kind==="xray"&&<Xray initialDraft={panel.draft} openAccess={()=>{closePanel();openAccess();}} key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} saveHistory={sample ? null : entry=>updateSavingsHistory(records=>recordSavingsCase(records,entry))} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}

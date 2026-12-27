@@ -6,6 +6,7 @@ from app.sarvam import request_key, select_key, valid_code
 from app.sarvam.payment_evidence import router as payment_router
 from app.sarvam.scans import router as scans_router
 
+from .buy_smart import router as buy_smart_router
 from .common import load_corpus
 from .assistant import router as assistant_router
 from .finance import router as finance_router
@@ -22,6 +23,7 @@ app.include_router(spoken_quote_router)
 app.include_router(assistant_router)
 app.include_router(translation_router)
 app.include_router(reminders_router)
+app.include_router(buy_smart_router)
 
 
 class AccessRequest(BaseModel):

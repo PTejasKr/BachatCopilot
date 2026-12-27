@@ -51,7 +51,7 @@ class VoiceExpense(ExactModel):
 @router.post("/ledger/voice-log")
 def voice_log(
     file: Annotated[UploadFile | None, File()] = None,
-    purpose: Annotated[Literal["expense", "assistant", "quote"], Form()] = "expense",
+    purpose: Annotated[Literal["expense", "assistant", "quote", "shopping"], Form()] = "expense",
     sample: Annotated[bool, Form()] = False,
 ):
     client = make_client()
@@ -62,6 +62,7 @@ def voice_log(
             "expense": "Paid INR 245.50 to Swiggy",
             "assistant": "Shift ₹500 from Shopping to Food",
             "quote": "The workshop quoted ₹1,000 for the same service, including parts and taxes.",
+            "shopping": "The shop quoted ₹749 for the adapter, model EP-T2510NBNGIN, with a 6-month warranty.",
         }[purpose]
         expense = VoiceExpense(**parse_sms(Message(text=transcript)), note="", confidence=1) if purpose == "expense" else None
         return {"transcript": transcript, "expense": expense, "mode": "sample"}

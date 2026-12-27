@@ -47,7 +47,13 @@ Start from the branch containing this handoff. The feature commits include the c
 
 - Open **Universal input** from Overview or Tools. Paste a bank SMS, type a request, choose a redacted PDF or image, or transcribe a recording with Saaras. Review the input and choose which existing workflow to open.
 - For a split, try `Split ₹2,400 between 3 people`. Confirm the amount and fill in three names. To check payments, upload or paste evidence, scan and review the original and revised bills, then submit the staged evidence for matching.
-- Purchase links open a budget question. The Buy Smart pilot still needs permitted retailer data or customer-supplied quotes for price comparison. Savings goals follow Buy Smart. See the [full implementation roadmap](docs/IMPLEMENTATION_PLAN.md).
+- Purchase links open Buy Smart with the URL prefilled. The budget-question shortcut is still available.
+
+## Buy Smart pilot
+
+- Paste a product link, then add reviewed prices from online listings or local shop quotes. Use the exact manufacturer model, variant and condition. Confirm availability and delivery or pickup cost for the same area before comparing totals. The comparison shows source, recorded time, warranty, and fit against an optional purchase budget.
+- An approved Flipkart Affiliate account can enable exact product-ID lookup with the variables in [.env.example](.env.example). Other links and unavailable feeds use manually entered offers. Prices and availability for those offers come from the person reviewing the source.
+- Users can transcribe a consented short quote with Saaras and ask Sarvam 105B for reviewable excerpts. Enter any uncertain fields manually. See the [full implementation roadmap](docs/IMPLEMENTATION_PLAN.md).
 
 ## Code and test entry points
 
@@ -63,7 +69,7 @@ Run the following from the repository root, then build from frontend. The first 
 ~~~powershell
 python -B scripts/smoke_release.py
 python -B -m pytest -q -p no:cacheprovider backend/tests
-node --test frontend/app/share-state.test.mjs frontend/app/savings-history-state.test.mjs frontend/app/universal-input-state.test.mjs
+node --test frontend/app/share-state.test.mjs frontend/app/savings-history-state.test.mjs frontend/app/universal-input-state.test.mjs frontend/app/buy-smart-state.test.mjs
 git diff --check
 Set-Location frontend
 npm run build

@@ -22,6 +22,7 @@ export default function UniversalInput({ t, mode, openAccess, onRoute }) {
     spoken: t("Compare a spoken quote", "बोले गए अनुमान की तुलना करें"),
     payment: t("Match payment evidence", "भुगतान का प्रमाण मिलाएँ"),
     assistant: t("Ask the Assistant", "सहायक से पूछें"),
+    link: t("Compare prices in Buy Smart", "स्मार्ट खरीद में कीमतों की तुलना करें"),
     budget: t("Ask what I can afford", "पूछें कितना खर्च कर सकता हूँ"),
   };
 
@@ -92,11 +93,11 @@ export default function UniversalInput({ t, mode, openAccess, onRoute }) {
       {review.file && <p>{review.file.name}</p>}
       {review.link && <>
         <p style={{overflowWrap: "anywhere"}}>{review.link}</p>
-        <p>{t("Price comparison is planned for Buy Smart. You can open a budget question now.", "कीमतों की तुलना Buy Smart में आएगी। अभी बजट का सवाल खोल सकते हैं।")}</p>
       </>}
       <div className="actions">
         {review.choices.map(choice => <button key={choice} type="button"
-          onClick={() => route(choice)}>{labels[choice === "link" ? "budget" : choice]}</button>)}
+          onClick={() => route(choice)}>{labels[choice]}</button>)}
+        {review.link && <button type="button" onClick={() => route("budget")}>{labels.budget}</button>}
       </div>
       {!review.file && <details>
         <summary>{t("Other ways to continue", "आगे जाने के दूसरे तरीके")}</summary>
