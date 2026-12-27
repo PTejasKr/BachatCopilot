@@ -184,11 +184,11 @@ export default function Landing() {
     <LandingHeader/>
     <main className="landing-main">
       <PhoneScrollHero callouts={<PhoneCallouts saved={saved}/>} onSaveReveal={setSaved} title={<>
-        <h1 id="landing-title">Know what you can spend.</h1>
-        <p className="landing-intro">Log an expense in seconds. See what it does to your budget.</p>
+        <h1 id="landing-title">Know what you’re paying for.</h1>
+        <p className="landing-intro">Check a quote, prepare a counter-offer and track what you actually saved.</p>
         <div className="landing-actions">
-          <button className="landing-primary" type="button" onClick={demo}>Try instant demo</button>
-          <a href="/judge">Experience BachatCopilot</a>
+          <a className="landing-primary" href="/judge">Try the bill walkthrough</a>
+          <button type="button" onClick={demo}>Explore workspace</button>
           <button type="button" onClick={openBillReplay}>Bill Check <Icon name="arrow" size={16}/></button>
         </div>
       </>}><PhonePreview saved={saved}/></PhoneScrollHero>

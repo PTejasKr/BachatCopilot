@@ -83,7 +83,7 @@ npm run build
 
 ## Interactive judge walkthrough
 
-The public /judge route opens directly without an API key, access code or account. The landing page links to it through Experience BachatCopilot.
+The public /judge route opens directly without an API key, access code or account. The landing page links to it through Try the bill walkthrough.
 
 Three synthetic cases cover estimate review, prepared negotiation, revised invoice comparison, bank SMS matching with explicit confirmation, duplicate-safe savings history, goal allocation and a redacted PDF download. Scooter and AC contribute 357 and 150 rupees. Retail increases by 11.80 rupees. Combined positive reductions are 507 rupees and net reduction is 495.20 rupees.
 
@@ -93,4 +93,4 @@ Run npm --prefix frontend run build to regenerate sample assets. Generated PDFs 
 
 Validation commands, run from the repo root with backend on PYTHONPATH, are python -B -m pytest backend/tests/test_judge.py and python -B scripts/test_judge.py. The browser script requires Playwright and Chromium, with the production frontend running on port 3000. Pass a deployed base URL as an argument. An optional PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH selects an existing Chromium installation. The browser test blocks backend APIs and checks all three cases, payment gating, duplicate saves, goal allocation, PDFs, reset and a 390px viewport.
 
-Remaining P0 work includes visual Bill X-Ray, visible evidence of live Sarvam processing, a genuine customer case, and the user's physical phone check. This change delivers Interactive Judge Mode only.
+Visual Bill X-Ray now appears in Bill Check and the judge walkthrough. Bill Check shows a summary of the checks that ran and links flagged charges to the counter-offer. The real Myntra scan covered a genuine invoice and a tax reconciliation gap. A genuine estimate-to-payment case and physical phone verification remain open.

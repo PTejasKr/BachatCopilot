@@ -24,7 +24,7 @@ function getFindings(scan) {
   });
 }
 
-export default function VisualBillXray({ scan, translate = false, target, t = text => text }) {
+export default function VisualBillXray({ scan, translate = false, target, onCounterOffer, t = text => text }) {
   const [selected, setSelected] = useState(null);
   const findings = getFindings(scan);
   const current = findings.find(({ row }) => row.id === selected) || findings[0];
@@ -62,6 +62,9 @@ export default function VisualBillXray({ scan, translate = false, target, t = te
         <ul>{current.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
         {current.formula && <p>{t("Quantity × printed unit price", "मात्रा × छपी इकाई कीमत")} · {current.formula}</p>}
         {current.difference > 0 && <p>{t("Difference from matching reference", "मिलते संदर्भ से अंतर")} · {money(current.difference)}</p>}
+        {onCounterOffer && <button type="button" onClick={onCounterOffer}>
+          {t("See counter-offer", "काउंटर-ऑफ़र देखें")}
+        </button>}
         {translate && <details key={current.row.id}>
           <summary>{t("Translate this explanation", "इस स्पष्टीकरण का अनुवाद करें")}</summary>
           <TranslateText text={current.reasons.join(" ")} target={target || "hi-IN"} t={t} original={false}/>

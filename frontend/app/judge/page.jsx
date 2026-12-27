@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useRef,useState} from "react";
 import cases from "../../generated/judge.json";
 import {recordSavingsCase,savingsSummary} from "../savings-history-state.mjs";
 import {changeSavingsGoals,savingsGoalView} from "../savings-goals-state.mjs";
@@ -24,6 +24,12 @@ export default function Judge() {
   const [selected,setSelected]=useState(0),[step,setStep]=useState(0);
   const [matched,setMatched]=useState({}),[records,setRecords]=useState([]),[goals,setGoals]=useState(initialGoals);
   const [message,setMessage]=useState("");
+  const stageTitle = useRef(null);
+  function goToStep(index) {
+    setStep(index);
+    setMessage("");
+    requestAnimationFrame(() => stageTitle.current?.focus());
+  }
   const c=cases[selected], asset="/judge-assets/"+c.id;
   const summary=savingsSummary(records), goal=savingsGoalView(goals,records).goals[0];
   const saved=records.some(r=>r.id===entry(c).id);
@@ -36,14 +42,15 @@ export default function Judge() {
   }
   return <main className="judge-page">
     <header><a href="/">BachatCopilot</a><a href="/app#xray">Use your own bill</a></header>
-    <p className="judge-badge">Interactive judge mode · Synthetic sample documents</p>
-    <h1>Follow a bill all the way to savings.</h1>
-    <p>Explore three cases without an account, access code or API key. This walkthrough runs locally with reviewed fixture extracts and the same financial engines as the app. No live Sarvam request is made.</p>
-    <p>Live uploads use Sarvam Document AI. These samples demonstrate the review and verification workflow with prepared data. Nothing here is added to your personal ledger.</p>
+    <div className="judge-intro">
+      <p className="judge-badge">Interactive demo</p>
+      <h1>Follow a bill all the way to savings.</h1>
+      <p>Question a charge, compare the revised bill and confirm a sample payment. The three cases use prepared data and work without an account or an API key.</p>
+    </div>
     <div className="judge-cases" aria-label="Choose bill case">{cases.map((item,i)=><button key={item.id} aria-pressed={i===selected} onClick={()=>select(i)}>{item.name}</button>)}<button onClick={reset}>Reset walkthrough</button></div>
     <nav aria-label="Walkthrough steps" className="judge-steps">{steps.map((label,i)=><button key={label} aria-current={i===step?"step":undefined} onClick={()=>{setStep(i);setMessage("");}}>{i+1}. {label}</button>)}</nav>
     <section className="judge-stage" aria-label={steps[step]}>
-      <h2>{steps[step]}</h2>
+      <h2 ref={stageTitle} tabIndex={-1}>{steps[step]}</h2>
       {step===0&&<><Document doc={c.original}/><a href={asset+".pdf"} target="_blank" rel="noreferrer">Open original sample PDF</a><p>Check every line and the printed total before accepting an extraction.</p></>}
       {step===1&&<><VisualBillXray key={c.id} scan={c.xray}/><p>{c.note}</p><h3>Prepared negotiation message</h3><blockquote>Please explain the quoted charges before I approve the work. {c.note} Please send an itemised revised invoice with any agreed changes.</blockquote><p>This is a prepared sample message. A suspected issue needs merchant clarification.</p></>}
       {step===2&&<><div className="judge-documents"><Document doc={c.original}/><Document doc={c.revised}/></div>
@@ -71,7 +78,7 @@ export default function Judge() {
         {!matched[c.id]&&<p>Confirm the sample payment match in step 4 to download the matched report.</p>}
         <p>All documents in this walkthrough are synthetic. Try another case to see combined savings and duplicate protection.</p></>}
       <p role="status" aria-live="polite">{message}</p>
-      <footer><button disabled={step===0} onClick={()=>{setStep(s=>s-1);setMessage("");}}>Back</button><button disabled={step===6} onClick={()=>{setStep(s=>s+1);setMessage("");}}>Next step</button></footer>
+      <footer><button disabled={step===0} onClick={()=>goToStep(step-1)}>Back</button><button disabled={step===6} onClick={()=>goToStep(step+1)}>{steps[step+1] || "Complete"}</button></footer>
     </section>
   </main>;
 }

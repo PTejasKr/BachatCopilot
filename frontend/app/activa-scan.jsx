@@ -8,6 +8,7 @@ import { money as formatMoney } from "./ui";
 import { TranslateText } from "./translate";
 import BillRevision from "./bill-revision";
 import BillReview from "./bill-review";
+import ScanSummary from "./scan-summary";
 import VisualBillXray from "./visual-bill-xray";
 import SpokenQuote from "./spoken-quote";
 
@@ -21,6 +22,10 @@ async function read(response) {
 
 export default function ActivaScan({ honda, onStart, showResult, record, saveHistory, locale, target, t, children, initialReplay, original, openAccess, initialFile, quoteText, stagedPayment, paidInvoice }) {
   const submitting = useRef(false);
+  const counterOffer = useRef(null);
+  function showCounterOffer() {
+    counterOffer.current?.focus();
+  }
   const replayRequest = useRef(null);
   const [paid,setPaid] = useState("");
   const [file, setFile] = useState(initialFile || null);
@@ -150,6 +155,11 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
   const speech = scan?.scripts?.[language]?.[tone];
   const replayAudio = scan?.mode === "live_replay" && language === "en-IN" && tone === "polite";
   const ready = showResult && scan?.status === "ready" && !editing;
+  const visualXray = showResult && (ready || scan?.status === "review") && !scan.document.incomplete
+    ? <VisualBillXray key={scan.scan_id + "/" + scan.revision} scan={scan}
+      translate={scan.mode === "live"} target={target} t={t}
+      onCounterOffer={ready && !original ? showCounterOffer : undefined}/>
+    : null;
   return (
     <div className={ready && !original ? "bento-grid live-workspace" : "live-workspace"}>
       <section className="panel live-panel">
@@ -195,13 +205,12 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
             cancel={editing ? () => setEditing(false) : null} onReview={review} onError={setError} t={t} />
         )}
       </section>
-      {showResult && (ready || scan?.status === "review") && !scan.document.incomplete &&
-        <VisualBillXray key={scan.scan_id + "/" + scan.revision} scan={scan}
-          translate={scan.mode === "live"} target={target} t={t}/>}
+      {visualXray && (!ready || original) && visualXray}
       {ready && original && <BillRevision key={[original.revision, scan.scan_id, scan.revision].join("/")}
         original={original} revised={scan} stagedPayment={stagedPayment} saveHistory={saveHistory} t={t} />}
       {ready && !original && <>
         <div className="bento-stack scan-findings">
+          {visualXray}
           <Comparison analysis={analysis} t={t} />
           {analysis.line_reductions_paise && <section className="panel" aria-live="polite">
             <p>{t("Selected price differences", "चुने गए कीमत के अंतर")} · {money(analysis.line_reductions_paise.reference)}</p>
@@ -253,7 +262,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
         </div>
         <div className="bento-stack scan-followup">
           <section className="panel">
-            <h2>{t("Counter-offer","काउंटर-ऑफ़र")}</h2>
+            <h2 ref={counterOffer} tabIndex={-1}>{t("Counter-offer","काउंटर-ऑफ़र")}</h2>
             <div className="live-controls" role="group" aria-label="Language"><strong>Language</strong>
               {[["en-IN", "English"], ["hi-IN", "Hindi / Hinglish"]].map(([code, label]) => <button key={code} type="button" aria-pressed={language === code} onClick={() => { setLanguage(code); setAudioError(false); }}>{label}</button>)}
             </div>
@@ -284,10 +293,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
         <div style={{gridColumn: "1 / -1"}}>
           <ActivaScan original={scan} stagedPayment={stagedPayment} saveHistory={saveHistory} onStart={() => {}} showResult locale={locale} target={target} t={t} />
         </div>}
-      {showResult && scan?.trace && <details className="panel scan-trace"><summary>Under the Hood</summary>
-        <button type="button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh timings</button>
-        <pre>{JSON.stringify(scan.trace, null, 2)}</pre>
-      </details>}
+      {showResult && <ScanSummary scan={scan} t={t}/>}
     </div>
   );
 }

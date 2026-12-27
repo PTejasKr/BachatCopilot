@@ -57,7 +57,7 @@ Six Sarvam products are wired to app actions. The Activa replay shows saved resu
 - Mayura returned Hindi on demand, and the UI rendered **आपका हिस्सा: ₹1,234.56**. The WhatsApp draft carried an amount-bound UPI link for ₹1,234.56.
 - Bulbul played back the Hindi reminder in the browser. The speech request contained ₹1,234.56 and excluded the UPI link.
 - The provider trace showed **zero outbound Sarvam requests** during Access Code entry, deep linking, refresh, or reminder drafting. The two provider requests followed **Translate with Sarvam** and **Listen**.
-- The Activa replay’s **Under the Hood** panel shows saved stage timing and available decisions. [Recorded result](fixtures/replays/activa-service.json) · [Recorded Bulbul audio](fixtures/replays/activa-service.mp3)
+- The Activa replay’s **How this bill was checked** panel shows the recorded extraction, arithmetic check and available Sarvam steps. [Recorded result](fixtures/replays/activa-service.json) · [Recorded Bulbul audio](fixtures/replays/activa-service.mp3)
 
 ## Indian languages
 
@@ -122,7 +122,7 @@ npm ci
 npm run dev
 ~~~
 
-Open [localhost:3000](http://localhost:3000) and choose **Try instant demo**. The frontend forwards API calls to FastAPI on port 8000 by default. For Access Code testing, set SARVAM_API_KEY and APP_ACCESS_CODE in the backend process environment before starting it. [Environment template](.env.example)
+Open [localhost:3000](http://localhost:3000) and choose **Explore workspace**. The frontend forwards API calls to FastAPI on port 8000 by default. For Access Code testing, set SARVAM_API_KEY and APP_ACCESS_CODE in the backend process environment before starting it. [Environment template](.env.example)
 
 ### Verification
 

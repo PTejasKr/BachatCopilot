@@ -37,10 +37,3 @@
 .visual-xray-detail {
   overflow-wrap: anywhere;
 }
-.judge-stage .visual-xray {
-  background: #f4f8f4;
-  color: #17352e;
-  border: 1px solid #b8cbbf;
-  border-radius: 12px;
-  padding: 14px;
-}
