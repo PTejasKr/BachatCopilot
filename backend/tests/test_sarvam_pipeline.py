@@ -269,3 +269,31 @@ def test_review_removes_duplicate_line_and_adds_missing_discount(monkeypatch):
         assert saved["analysis"]["computed_paise"] == 18000
         assert [row["id"] for row in saved["document"]["lines"]] == ["first"]
         assert saved["document"]["adjustments"][0]["added_in_review"] is True
+
+
+def test_upload_checks_distinct_invoice_numbers_locally(monkeypatch):
+    from io import BytesIO
+
+    from reportlab.pdfgen.canvas import Canvas
+
+    def invoice_pdf(numbers):
+        stream = BytesIO()
+        pdf = Canvas(stream)
+        for number in numbers:
+            pdf.drawString(180, 760, number)
+            pdf.drawString(25, 760, "Tax invoice number:")
+            pdf.drawString(25, 722, "INR 100.00")
+            pdf.showPage()
+        pdf.save()
+        return stream.getvalue()
+
+    from app.sarvam.scans import check_upload
+
+    check_upload(invoice_pdf(["ABC-12345", "ABC-12345"]), "application/pdf")
+    monkeypatch.setattr("app.sarvam.scans.make_client", lambda: object())
+    with TestClient(app) as client:
+        response = client.post("/api/scans", files={
+            "file": ("packet.pdf", invoice_pdf(["ABC-12345", "XYZ-98765"]), "application/pdf"),
+        })
+    assert response.status_code == 422
+    assert response.json()["detail"] == "This PDF contains different invoice numbers. Upload each invoice separately."

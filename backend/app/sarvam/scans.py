@@ -208,11 +208,37 @@ async def assess(scan, client):
     evaluate(scan)
 
 
+INVOICE_NUMBER = re.compile(
+    r"\binvoice[ \t]+(?:number|no\.?|#)[ \t:]*([A-Z0-9][A-Z0-9/-]{4,63})\b",
+    re.IGNORECASE,
+)
+
+
+def has_distinct_invoice_numbers(pages):
+    identifiers = set()
+    for page in pages:
+        try:
+            text = (page.extract_text(extraction_mode="layout") or "").replace("\xa0", " ")
+        except Exception:
+            # Image-only or unusual PDFs can still be checked by Document AI.
+            continue
+        page_ids = {match.upper() for match in INVOICE_NUMBER.findall(text)
+                    if any(char.isdigit() for char in match)}
+        if len(page_ids) == 1:
+            identifiers.update(page_ids)
+        if len(identifiers) > 1:
+            return True
+    return False
+
+
 def check_upload(payload, content_type):
     try:
         if content_type == "application/pdf":
-            if not 1 <= len(PdfReader(io.BytesIO(payload)).pages) <= 3:
+            pages = PdfReader(io.BytesIO(payload)).pages
+            if not 1 <= len(pages) <= 3:
                 raise HTTPException(422, "Upload a PDF with 1–3 pages. Split longer documents before uploading.")
+            if len(pages) > 1 and has_distinct_invoice_numbers(pages):
+                raise HTTPException(422, "This PDF contains different invoice numbers. Upload each invoice separately.")
         else:
             with Image.open(io.BytesIO(payload)) as image:
                 if image.format != {"image/png": "PNG", "image/jpeg": "JPEG"}[content_type]:
