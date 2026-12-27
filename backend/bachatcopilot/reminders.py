@@ -70,21 +70,25 @@ class ReminderSpeech(BaseModel):
 
 @router.post("/speech")
 def speak_reminder(body: ReminderSpeech):
+    return speak_message(body.text, body.language)
+
+
+def speak_message(text, language, *, tone="polite"):
     client = make_client()
     if not client:
-        raise HTTPException(503, "Live voice is unavailable. Copy the reminder text instead.")
-    if "upi://" in body.text.casefold():
-        raise HTTPException(422, "Remove the payment link from the spoken reminder.")
-    delivery = TONES["polite"]
+        raise HTTPException(503, "Live voice is unavailable. Copy the message text instead.")
+    if "upi://" in text.casefold():
+        raise HTTPException(422, "Remove the payment link from the message.")
+    delivery = TONES[tone]
     model = "bulbul:v4-flash"
-    if body.language not in {"en-IN", "hi-IN"}:
+    if language not in {"en-IN", "hi-IN"}:
         model = "bulbul:v3"
         delivery = {**delivery, "speaker": "simran"}
-    stream = stream_audio(client, body.text, body.language, "polite", {}, model=model, delivery=delivery)
+    stream = stream_audio(client, text, language, tone, {}, model=model, delivery=delivery)
     try:
         first = next(stream)
     except Exception as exc:
-        raise HTTPException(502, "Sarvam voice is unavailable. The reminder text is ready to share.") from exc
+        raise HTTPException(502, "Sarvam voice is unavailable. The message text is ready to share.") from exc
 
     def chunks():
         try:

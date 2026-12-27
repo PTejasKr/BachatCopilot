@@ -51,14 +51,18 @@ class VoiceExpense(ExactModel):
 @router.post("/ledger/voice-log")
 def voice_log(
     file: Annotated[UploadFile | None, File()] = None,
-    purpose: Annotated[Literal["expense", "assistant"], Form()] = "expense",
+    purpose: Annotated[Literal["expense", "assistant", "quote"], Form()] = "expense",
     sample: Annotated[bool, Form()] = False,
 ):
     client = make_client()
     if sample or not client:
         if file and not sample:
             raise HTTPException(503, "Recording transcription is offline. Try a sample or type instead.")
-        transcript = "Paid INR 245.50 to Swiggy" if purpose == "expense" else "Shift ₹500 from Shopping to Food"
+        transcript = {
+            "expense": "Paid INR 245.50 to Swiggy",
+            "assistant": "Shift ₹500 from Shopping to Food",
+            "quote": "The workshop quoted ₹1,000 for the same service, including parts and taxes.",
+        }[purpose]
         expense = VoiceExpense(**parse_sms(Message(text=transcript)), note="", confidence=1) if purpose == "expense" else None
         return {"transcript": transcript, "expense": expense, "mode": "sample"}
     if not file:
@@ -93,7 +97,7 @@ def voice_log(
             pass
         except Exception:
             return {"transcript": transcript, "expense": None, "mode": "transcript_only"}
-    return {"transcript": transcript, "expense": expense, "mode": "live" if expense or purpose == "assistant" else "transcript_only"}
+    return {"transcript": transcript, "expense": expense, "mode": "live" if expense or purpose != "expense" else "transcript_only"}
 
 
 class Shift(ExactModel):

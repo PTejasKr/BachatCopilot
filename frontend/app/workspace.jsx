@@ -319,7 +319,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     {panel&&!budget&&<WorkspacePanel title={panelTitle} view={panel.kind} close={closePanel} t={t}>
       {panel.kind==="tools"&&<ToolsLauncher items={tools} openPanel={launchTool} t={t}/>}
       {panel.kind==="split"&&<Split key={panel.id||"split"} entries={data.state.entries} initialExpense={panel.id} splits={data.splits||[]} updateSplits={updateSplits} mode={mode} locale={hi?"hi-IN":"en-IN"} t={t}/>}
-      {panel.kind==="xray"&&<Xray key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} saveHistory={sample ? null : entry=>updateSavingsHistory(records=>recordSavingsCase(records,entry))} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
+      {panel.kind==="xray"&&<Xray openAccess={()=>{closePanel();openAccess();}} key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} saveHistory={sample ? null : entry=>updateSavingsHistory(records=>recordSavingsCase(records,entry))} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
       {panel.kind==="savings"&&<SavingsHistory records={data.savingsHistory||[]} t={t}
         remove={id=>updateSavingsHistory(records=>records.filter(row=>row.id!==id))}/>}
       {panel.kind==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={data.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}

@@ -3,7 +3,7 @@ import {access,request} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Icon} from "./ui";
 
-export default function Voice({purpose,onResult,t,disabled,mode,openAccess}){
+export default function Voice({purpose,onResult,t,disabled,mode,openAccess,canRecord=true}){
   const recording=useRef(null);
   const alive=useRef(false);
   const busy=useRef(false);
@@ -98,7 +98,7 @@ export default function Voice({purpose,onResult,t,disabled,mode,openAccess}){
     unavailable:t("Live transcription is unavailable for this session. Check your access settings and try again.","इस सत्र में लाइव ट्रांसक्रिप्शन उपलब्ध नहीं है। एक्सेस सेटिंग्स जाँचकर दोबारा कोशिश करें।"),
   }[accessIssue];
   return <div className="voice-input">
-    <div className="voice-buttons"><button type="button" disabled={disabled||phase==="permission"||phase==="upload"} onClick={demo||accessIssue?openAccess:start}>
+    <div className="voice-buttons"><button type="button" disabled={disabled||phase==="permission"||phase==="upload"||(!demo&&!accessIssue&&!canRecord&&phase!=="recording")} onClick={demo||accessIssue?openAccess:start}>
       <Icon name="mic"/>{demo?t("Enable voice recording","आवाज़ रिकॉर्डिंग चालू करें"):accessIssue?t("Check voice access","आवाज़ की पहुँच जाँचें"):phase==="recording"?t("Stop recording","रिकॉर्डिंग रोकें"):t("Record for Sarvam","Sarvam के लिए रिकॉर्ड करें")}</button>
       <button type="button" disabled={disabled||Boolean(phase)} onClick={()=>upload(null,null,true)}>{t("Try voice sample","आवाज़ का नमूना")}</button></div>
     {!demo&&<small>Recording sends your audio to Sarvam when you stop, up to 30 seconds.</small>}

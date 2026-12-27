@@ -10,6 +10,7 @@ from .common import load_corpus
 from .assistant import router as assistant_router
 from .finance import router as finance_router
 from .reminders import router as reminders_router
+from .spoken_quote import router as spoken_quote_router
 from .translation import router as translation_router
 from .demos import DEMO_IDS, load_demo
 
@@ -17,6 +18,7 @@ app = FastAPI(title="BachatCopilot")
 app.include_router(scans_router)
 app.include_router(payment_router)
 app.include_router(finance_router)
+app.include_router(spoken_quote_router)
 app.include_router(assistant_router)
 app.include_router(translation_router)
 app.include_router(reminders_router)

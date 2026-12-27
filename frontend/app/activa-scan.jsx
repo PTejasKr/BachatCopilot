@@ -8,6 +8,7 @@ import { money as formatMoney } from "./ui";
 import { TranslateText } from "./translate";
 import BillRevision from "./bill-revision";
 import BillReview from "./bill-review";
+import SpokenQuote from "./spoken-quote";
 
 const money = (paise) => paise == null ? "Unread" : formatMoney(paise);
 
@@ -17,7 +18,7 @@ async function read(response) {
   return data;
 }
 
-export default function ActivaScan({ honda, onStart, showResult, record, saveHistory, locale, target, t, children, initialReplay, original }) {
+export default function ActivaScan({ honda, onStart, showResult, record, saveHistory, locale, target, t, children, initialReplay, original, openAccess }) {
   const submitting = useRef(false);
   const replayRequest = useRef(null);
   const [paid,setPaid] = useState("");
@@ -270,6 +271,8 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
           <Payment key={id} id={scan.mode === "live_replay" ? "activa-service" : id} analysis={analysis} record={record} t={t} paid={paid} setPaid={setPaid}/>
         </div>
       </>}
+      {ready && !original && id && scan.mode !== "live_replay" &&
+        <SpokenQuote key={id + "/" + scan.revision} scan={scan} locale={locale} target={target} t={t} openAccess={openAccess} />}
       {ready && !original && scan.mode === "live" && compare &&
         <div style={{gridColumn: "1 / -1"}}>
           <ActivaScan original={scan} saveHistory={saveHistory} onStart={() => {}} showResult locale={locale} target={target} t={t} />
