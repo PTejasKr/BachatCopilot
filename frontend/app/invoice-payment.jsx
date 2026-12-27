@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { request } from "./session";
 import { money } from "./ui";
 
-export default function InvoicePayment({ scan, saveHistory, t }) {
+export default function InvoicePayment({ scan, saveHistory, t, initialEvidence }) {
   const [evidence, setEvidence] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [method, setMethod] = useState("sms");
+  const [method, setMethod] = useState(initialEvidence?.file ? "screenshot" : "sms");
+  const [selectedFile, setSelectedFile] = useState(initialEvidence?.file || null);
+  const [smsText, setSmsText] = useState(initialEvidence?.text || "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null);
@@ -51,10 +53,13 @@ export default function InvoicePayment({ scan, saveHistory, t }) {
           body: JSON.stringify({ revision, text: data.get("text") }) };
       } else {
         data.set("revision", revision);
+        if (selectedFile) data.set("file", selectedFile);
         options = { method: "POST", body: data };
       }
       const result = await read(path + "/" + method, options);
       form.reset();
+      if (method === "sms") setSmsText("");
+      else setSelectedFile(null);
       setPreview(result);
     });
   }
@@ -92,8 +97,8 @@ export default function InvoicePayment({ scan, saveHistory, t }) {
         <option value="screenshot">{t("UPI screenshot", "UPI स्क्रीनशॉट")}</option>
       </select></label>
       {method === "sms" ?
-        <label>{t("Paste redacted SMS", "निजी जानकारी हटाकर SMS डालें")} <textarea name="text" required maxLength={4000} disabled={busy} /></label> :
-        <label>{t("Select redacted screenshot", "निजी जानकारी हटाकर स्क्रीनशॉट चुनें")} <input name="file" type="file" accept="image/png,image/jpeg" required disabled={busy} /></label>}
+        <label>{t("Paste redacted SMS", "निजी जानकारी हटाकर SMS डालें")} <textarea name="text" required maxLength={4000} disabled={busy} value={smsText} onChange={event => setSmsText(event.target.value)} /></label> :
+        <label>{t("Select redacted screenshot", "निजी जानकारी हटाकर स्क्रीनशॉट चुनें")} <input name="file" type="file" accept="image/png,image/jpeg" required={!selectedFile} disabled={busy} onChange={event => setSelectedFile(event.target.files[0] || null)} />{selectedFile && <span>{selectedFile.name}</span>}</label>}
       <button disabled={busy}>{busy ? t("Checking…", "जाँच जारी है…") : t("Check payment evidence", "भुगतान का प्रमाण जाँचें")}</button>
     </form>}
     {error && <p role="alert">{error}</p>}

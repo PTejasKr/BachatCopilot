@@ -9,7 +9,7 @@ import {TranslateText} from "./translate";
 
 const honda = preview.corpus.find((reference) => reference.id === "honda-grip-type2");
 
-export default function BillCheck({record, saveHistory, locale, target, t, initialReplay, openAccess}) {
+export default function BillCheck({record, saveHistory, locale, target, t, initialReplay, openAccess, initialDraft}) {
   const [index, select] = useState(null);
   const [paid,setPaid]=useState("");
   const [inspect, setInspect] = useState(false);
@@ -29,7 +29,11 @@ export default function BillCheck({record, saveHistory, locale, target, t, initi
 
   return (
     <div className="xray">
-      <ActivaScan openAccess={openAccess} initialReplay={initialReplay} honda={honda} onStart={()=>openDemo(null)} showResult={index===null} record={record} saveHistory={saveHistory} locale={locale} target={target} t={t}>
+      <ActivaScan initialFile={["bill", "invoice"].includes(initialDraft?.intent) ? initialDraft.file : null}
+        paidInvoice={initialDraft?.intent === "invoice"}
+        quoteText={initialDraft?.intent === "spoken" ? initialDraft.text : ""}
+        stagedPayment={initialDraft?.intent === "payment" ? initialDraft : null}
+        openAccess={openAccess} initialReplay={initialReplay} honda={honda} onStart={()=>openDemo(null)} showResult={index===null} record={record} saveHistory={saveHistory} locale={locale} target={target} t={t}>
         {preview.demos.map(({ document }, i) => (
           <button key={document.id} type="button" aria-pressed={i === index} onClick={() => openDemo(i)}>{document.title} · {t("sample","नमूना")}</button>
         ))}

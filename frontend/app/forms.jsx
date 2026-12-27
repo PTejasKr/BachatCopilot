@@ -58,17 +58,17 @@ function ExpenseEditor({row,hi,t,save,close}) {
   </form>;
 }
 
-export function QuickLog({t,hi,close,save,mode,openAccess}) {
+export function QuickLog({t,hi,close,save,mode,openAccess,initialDraft}) {
   const dialog=useRef(null);
-  const [method,setMethod]=useState(null);
-  const [text,setText]=useState("");
-  const [fields,setFields]=useState({merchant:"",amount:"",category:"Food"});
+  const [method,setMethod]=useState(initialDraft?.method || null);
+  const [text,setText]=useState(initialDraft?.text || "");
+  const [fields,setFields]=useState({merchant:"",amount:initialDraft?.amount || "",category:"Food"});
   const [day,setDay]=useState(localDay);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [voice,setVoice]=useState(null);
   const [note,setNote]=useState("");
-  const [source,setSource]=useState(null);
+  const [source,setSource]=useState(initialDraft?.method==="manual" ? "intake" : null);
   useEffect(()=>{const el=dialog.current;el.showModal();return ()=>el.close()},[]);
   function field(key,value){setFields(prev=>({...prev,[key]:value}))}
   async function submit(e){
@@ -95,19 +95,20 @@ export function QuickLog({t,hi,close,save,mode,openAccess}) {
       <button onClick={()=>choose("manual")}><Icon name="plus"/>{t("Enter manually","खुद दर्ज करें")}</button>
     </div>}
     {method&&<form onSubmit={submit}>{method==="sms"?<label>{t("Paste UPI / bank SMS","UPI / बैंक SMS पेस्ट करें")}<textarea autoFocus required maxLength={4000} rows={5} value={text} placeholder="INR 245.50 debited to Swiggy via UPI…" onChange={e=>setText(e.target.value)}/></label>:<>
+    {source==="intake"&&<p className="voice-confirm">{text}</p>}
     {source==="sms"&&<p className="voice-confirm">{t("Review the expense from your SMS before saving.","सहेजने से पहले SMS से मिले खर्च की जाँच करें।")}</p>}
     {voice&&<section className="voice-confirm"><strong>{voice.mode==="sample"?t("Sample voice (Saaras v4 → Sarvam 105B)","नमूना आवाज़ (Saaras v4 → Sarvam 105B)"):t("Review voice entry","आवाज़ से दर्ज खर्च जाँचें")}</strong><p>{voice.transcript}</p>{!voice.expense&&<small>{t("Enter the expense details from the transcript.","ट्रांसक्रिप्ट से खर्च का विवरण भरें।")}</small>}</section>}
     <ExpenseFields fields={fields} field={field} day={day} setDay={setDay} note={note} setNote={voice?setNote:null} hi={hi} t={t}/></>}
     {error&&<p role="alert">{error}</p>}<div className="actions"><button type="button" disabled={busy} onClick={()=>choose(null)}>{t("Back","वापस")}</button><button className="primary" disabled={busy}>{method==="sms"?t("Review expense","खर्च जाँचें"):t("Save expense","खर्च सहेजें")}<Icon name="arrow" size={16}/></button></div></form>}
   </dialog>
 }
-export function Split({entries,t,initialExpense="",splits,updateSplits,mode,locale}){
-  const [view,setView]=useState(()=>splits.some(split=>split.expenseId===initialExpense)?"tracked":"calculate");
+export function Split({entries,t,initialExpense="",initialDraft,splits,updateSplits,mode,locale}){
+  const [view,setView]=useState(()=>initialDraft?.tracked || splits.some(split=>split.expenseId===initialExpense)?"tracked":"calculate");
   const [payer,setPayer]=useState("");
   const tracking=useRef(false);
   const [id,setId]=useState(initialExpense);
   const [custom,setCustom]=useState(false);
-  const [people,setPeople]=useState([{name:"",amount:""},{name:"",amount:""}]);
+  const [people,setPeople]=useState(()=>Array.from({length:initialDraft?.people || 2},()=>({name:"",amount:""})));
   const [result,setResult]=useState(null);
   const [status,setStatus]=useState("");
   const [busy,setBusy]=useState(false);
@@ -149,7 +150,7 @@ export function Split({entries,t,initialExpense="",splits,updateSplits,mode,loca
   </div>
   <div hidden={view!=="calculate"}><div className={result ? "bento-grid tool-grid" : "single-tool"}><form className="card form-card split-form" onChange={clear} onSubmit={calculate}><fieldset disabled={busy}><h2>{t("Bill details","बिल विवरण")}</h2>
     <div className="pair bill-source"><label>{t("Expense","खर्च")}<select value={id} onChange={e=>setId(e.target.value)}><option value="">{t("Custom bill","नया बिल")}</option>{entries.slice().reverse().map(row=><option value={row.id} key={row.id}>{row.merchant} · {money(row.amount_paise)} · {row.date}</option>)}</select></label>
-    {!current&&<label>{t("Bill total (₹)","बिल की राशि (₹)")}<input required type="number" name="total" min=".01" step=".01" placeholder="0.00"/></label>}</div>
+    {!current&&<label>{t("Bill total (₹)","बिल की राशि (₹)")}<input required type="number" name="total" defaultValue={initialDraft?.amount || ""} min=".01" step=".01" placeholder="0.00"/></label>}</div>
     <label>{t("Split method","बाँटने का तरीका")}</label><div className="segments">{[false,true].map(mode=><button key={String(mode)} type="button" aria-pressed={mode===custom} onClick={()=>{clear();setCustom(mode)}}>{mode?t("Custom shares","अलग हिस्से"):t("Even split","बराबर हिस्से")}</button>)}</div>
     <div className="split-people">{people.map((p,i)=><div className="person-row" key={i}><input required aria-label={t("Person","व्यक्ति")+" "+(i+1)} placeholder={t("Person","व्यक्ति")+" "+(i+1)} value={p.name} maxLength={100} onChange={e=>update(i,"name",e.target.value)}/>{custom&&<input required type="number" min="0" step=".01" aria-label={t("Share in rupees","हिस्सा रुपये में")+" "+(i+1)} placeholder="₹" value={p.amount} onChange={e=>update(i,"amount",e.target.value)}/>}
     {people.length>2&&<button type="button" aria-label={t("Remove person","व्यक्ति हटाएँ")+" "+(i+1)} onClick={()=>{clear();setPeople(people.filter((_,j)=>j!==i))}}>×</button>}</div>)}</div>

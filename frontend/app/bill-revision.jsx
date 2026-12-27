@@ -26,7 +26,7 @@ function Line({ scan, id, t }) {
   </div>;
 }
 
-export default function BillRevision({ original, revised, saveHistory, t }) {
+export default function BillRevision({ original, revised, saveHistory, t, stagedPayment }) {
   const [links, setLinks] = useState({});
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -159,7 +159,7 @@ export default function BillRevision({ original, revised, saveHistory, t }) {
         "दोनों बिलों की राशियाँ, बदलाव और भुगतान मिलान की स्थिति शामिल हैं। अपलोड की गई तस्वीरें और निजी जानकारी शामिल नहीं हैं।")}</small></p>
       {downloadError && <p role="alert">{downloadError}</p>}
     </div>}
-    <InvoicePayment scan={revised} t={t}
+    <InvoicePayment scan={revised} t={t} initialEvidence={stagedPayment}
       saveHistory={result && saveHistory ? async () => {
         const response = await request("/api/scans/" + revised.scan_id + "/payment/history-entry", {
           method: "POST", headers: { "Content-Type": "application/json" },

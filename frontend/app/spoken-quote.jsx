@@ -19,8 +19,8 @@ function signed(paise) {
   return (paise < 0 ? "−" : paise > 0 ? "+" : "") + money(Math.abs(paise));
 }
 
-export default function SpokenQuote({ scan, locale, target, t, openAccess }) {
-  const [fields, setFields] = useState(initialFields);
+export default function SpokenQuote({ scan, locale, target, t, openAccess, initialTranscript }) {
+  const [fields, setFields] = useState(() => ({ ...initialFields, transcript: initialTranscript || "" }));
   const [voiceConsent, setVoiceConsent] = useState(false);
   const [voiceSource, setVoiceSource] = useState(null);
   const [hintFallback, setHintFallback] = useState(false);
@@ -106,7 +106,7 @@ export default function SpokenQuote({ scan, locale, target, t, openAccess }) {
     setAudioError(false);
   }
 
-  return <details className="panel" style={{gridColumn: "1 / -1"}}>
+  return <details open={initialTranscript ? true : undefined} className="panel" style={{gridColumn: "1 / -1"}}>
     <summary>{t("Compare a spoken quote", "बोले गए अनुमान से तुलना करें")}</summary>
     <p>{t("Use your own recap or a clip recorded with permission. Review the words, speaker and scope before comparing.",
       "अपना सार बोलें या अनुमति से रिकॉर्ड की गई क्लिप इस्तेमाल करें। तुलना से पहले शब्द, वक्ता और काम की सीमा जाँचें।")}</p>

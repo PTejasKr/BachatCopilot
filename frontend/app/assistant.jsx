@@ -123,7 +123,7 @@ export default function Assistant({personality,language,target,snapshot,summary,
     </section>;
   return <div className="assistant-panel-content">
     <div className="assistant-heading"><label>{t("Personality","व्यक्तित्व")}<select value={personality} disabled={Boolean(busy)} onChange={event=>onPersonality(event.target.value)}>{personalities.map(name=><option key={name}>{name}</option>)}</select></label></div>
-    {subject&&<p className="assistant-context"><strong>{t("Asking about","इस बारे में पूछें")} </strong>{subject.label}</p>}
+    {subject?.label&&<p className="assistant-context"><strong>{t("Asking about","इस बारे में पूछें")} </strong>{subject.label}</p>}
     {autoBrief&&briefing}
     <section className="assistant-chat">
       {mode!=="demo"&&<small>Sending a question shares your question and budget context with Sarvam. Generating audio sends the response text.</small>}

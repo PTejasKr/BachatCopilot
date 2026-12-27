@@ -43,7 +43,11 @@ Start from the branch containing this handoff. The feature commits include the c
 - **Clarify the difference.** Review or edit an English, Hindi, or Mayura-translated draft. Bulbul can read the selected message aloud. No message is sent automatically.
 - **Remaining validation.** Try the voice flow with a consented real quote and the corresponding written estimate. Check recording permissions and playback on a physical phone. The public link includes Phase 3.
 
-- **After the core flow is ready.** Add the universal input, then a limited Buy Smart pilot with permitted retailer data or customer-supplied quotes. Add savings goals after that. See the [full implementation roadmap](docs/IMPLEMENTATION_PLAN.md).
+## Universal input
+
+- Open **Universal input** from Overview or Tools. Paste a bank SMS, type a request, choose a redacted PDF or image, or transcribe a recording with Saaras. Review the input and choose which existing workflow to open.
+- For a split, try `Split ₹2,400 between 3 people`. Confirm the amount and fill in three names. To check payments, upload or paste evidence, scan and review the original and revised bills, then submit the staged evidence for matching.
+- Purchase links open a budget question. The Buy Smart pilot still needs permitted retailer data or customer-supplied quotes for price comparison. Savings goals follow Buy Smart. See the [full implementation roadmap](docs/IMPLEMENTATION_PLAN.md).
 
 ## Code and test entry points
 
@@ -59,7 +63,7 @@ Run the following from the repository root, then build from frontend. The first 
 ~~~powershell
 python -B scripts/smoke_release.py
 python -B -m pytest -q -p no:cacheprovider backend/tests
-node --test frontend/app/share-state.test.mjs frontend/app/savings-history-state.test.mjs
+node --test frontend/app/share-state.test.mjs frontend/app/savings-history-state.test.mjs frontend/app/universal-input-state.test.mjs
 git diff --check
 Set-Location frontend
 npm run build

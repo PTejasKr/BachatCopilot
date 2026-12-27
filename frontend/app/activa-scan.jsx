@@ -18,11 +18,11 @@ async function read(response) {
   return data;
 }
 
-export default function ActivaScan({ honda, onStart, showResult, record, saveHistory, locale, target, t, children, initialReplay, original, openAccess }) {
+export default function ActivaScan({ honda, onStart, showResult, record, saveHistory, locale, target, t, children, initialReplay, original, openAccess, initialFile, quoteText, stagedPayment, paidInvoice }) {
   const submitting = useRef(false);
   const replayRequest = useRef(null);
   const [paid,setPaid] = useState("");
-  const [file, setFile] = useState(null);
+  const [file, setFile] = useState(initialFile || null);
   const [scan, setScan] = useState(null);
   const [pending, setPending] = useState(Boolean(initialReplay));
   const [error, setError] = useState("");
@@ -152,12 +152,15 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
   return (
     <div className={ready && !original ? "bento-grid live-workspace" : "live-workspace"}>
       <section className="panel live-panel">
-        <h2>{original ? t("Upload the revised invoice", "संशोधित बिल अपलोड करें") : t("Upload a quote","अनुमान अपलोड करें")}</h2>
+        <h2>{original ? t("Upload the revised invoice", "संशोधित बिल अपलोड करें") : (paidInvoice ? t("Review a paid invoice", "भुगतान किया गया बिल जाँचें") : t("Upload a quote","अनुमान अपलोड करें"))}</h2>
         <p>{t("Use a photo or PDF of an INR estimate or invoice.","रुपये में बने अनुमान या बिल की फ़ोटो या PDF चुनें।")}</p>
+        {!original && quoteText && <p>{t("Your recap is ready to compare after you review the written bill.", "लिखित बिल जाँचने के बाद अपने सार की तुलना करें।")}</p>}
+        {!original && stagedPayment && <p>{t("Payment evidence is ready. Scan the original and revised bills to match it.", "भुगतान का प्रमाण तैयार है। मिलान के लिए मूल और संशोधित बिल स्कैन करें।")}</p>}
         <div className="live-controls">
           <input aria-label={original ? "Revised invoice PDF or photo" : "Original estimate or invoice PDF or photo"} disabled={access().mode === "demo"} type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFile(event.target.files[0])} />
-          <button type="button" className="primary" disabled={access().mode === "demo" || !file || pending || scan?.status === "processing"} onClick={() => submit(false)}>{original ? t("Scan revised invoice", "संशोधित बिल स्कैन करें") : t("Send quote to Sarvam","Sarvam को अनुमान भेजें")}</button>
+          <button type="button" className="primary" disabled={access().mode === "demo" || !file || pending || scan?.status === "processing"} onClick={() => submit(false)}>{original ? t("Scan revised invoice", "संशोधित बिल स्कैन करें") : (paidInvoice ? t("Send invoice to Sarvam", "Sarvam को बिल भेजें") : t("Send quote to Sarvam","Sarvam को अनुमान भेजें"))}</button>
         </div>
+        {file && <p>{file.name}</p>}
         <small>{access().mode === "demo" ? t("Instant Demo uses sample quotes.","इंस्टेंट डेमो में नमूना अनुमान हैं।") : t("Live uploads go to Sarvam Document AI, which documents a 45-day default retention period. Use a PDF of up to three pages or a JPEG/PNG.","लाइव अपलोड Sarvam Document AI को भेजे जाते हैं। इसकी डिफ़ॉल्ट संग्रह अवधि 45 दिन है। अधिकतम तीन पन्नों का PDF या JPEG/PNG चुनें।")}</small>
         {!original && <details className="bill-samples"><summary>{t("Try a sample","नमूना आज़माएँ")}</summary><div className="live-controls" onClick={event=>{
           if (!event.target.closest("button")) return;
@@ -192,7 +195,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
         )}
       </section>
       {ready && original && <BillRevision key={[original.revision, scan.scan_id, scan.revision].join("/")}
-        original={original} revised={scan} saveHistory={saveHistory} t={t} />}
+        original={original} revised={scan} stagedPayment={stagedPayment} saveHistory={saveHistory} t={t} />}
       {ready && !original && <>
         <div className="bento-stack scan-findings">
           <Comparison analysis={analysis} t={t} />
@@ -272,10 +275,10 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
         </div>
       </>}
       {ready && !original && id && scan.mode !== "live_replay" &&
-        <SpokenQuote key={id + "/" + scan.revision} scan={scan} locale={locale} target={target} t={t} openAccess={openAccess} />}
+        <SpokenQuote key={id + "/" + scan.revision} scan={scan} initialTranscript={quoteText} locale={locale} target={target} t={t} openAccess={openAccess} />}
       {ready && !original && scan.mode === "live" && compare &&
         <div style={{gridColumn: "1 / -1"}}>
-          <ActivaScan original={scan} saveHistory={saveHistory} onStart={() => {}} showResult locale={locale} target={target} t={t} />
+          <ActivaScan original={scan} stagedPayment={stagedPayment} saveHistory={saveHistory} onStart={() => {}} showResult locale={locale} target={target} t={t} />
         </div>}
       {showResult && scan?.trace && <details className="panel scan-trace"><summary>Under the Hood</summary>
         <button type="button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh timings</button>

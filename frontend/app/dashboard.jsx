@@ -55,7 +55,7 @@ function latest(rows) {
   return rows.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date));
 }
 
-export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,openBriefing,openLog,onExpense,onCategory,onIncome,onBills,proposals,onReview,onDismiss,startPersonal}) {
+export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,openBriefing,openIntake,openLog,onExpense,onCategory,onIncome,onBills,proposals,onReview,onDismiss,startPersonal}) {
   const [riverOpen,setRiverOpen]=useState(false);
   const riverTrigger=useRef(null);
   const riverTitle=useRef(null);
@@ -86,7 +86,10 @@ export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,
         <time dateTime={today}>{date.toLocaleDateString(locale,{weekday:"long",day:"numeric",month:"long"})}</time>
         {startPersonal&&<span className="sixpence-sample"><strong>{t("Sample data","नमूना डेटा")}</strong><button onClick={startPersonal}>{t("Start my own budget","अपना बजट शुरू करें")}</button></span>}
       </div></div>
-      <AssistantLauncher t={t} open={openAssistant}/>
+      <div className="heading-actions">
+        <button type="button" onClick={openIntake}><Icon name="plus" size={16}/>{t("Universal input","सभी तरह के इनपुट")}</button>
+        <AssistantLauncher t={t} open={openAssistant}/>
+      </div>
     </div>
     <div className="sixpence-grid">
     <BudgetOverview summary={s} hasBudget={hasBudget} month={month} t={t} openBudget={openBudget} openLog={openLog}/>

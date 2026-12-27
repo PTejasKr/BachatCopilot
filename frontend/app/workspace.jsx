@@ -8,6 +8,7 @@ import SavingsHistory from "./savings-history";
 import { recordSavingsCase } from "./savings-history-state.mjs";
 import {ExpenseDetail,QuickLog,Split} from "./forms";
 import Assistant from "./assistant";
+import UniversalInput from "./universal-input";
 import WorkspacePanel from "./workspace-panel";
 import OverviewRecords from "./overview-records";
 import {initialOverview} from "./overview-data";
@@ -21,6 +22,7 @@ const demoViewKey="bachat.demo.personal.v1";
 const prefs="bachat.preferences.v1";
 const tabs=[["dashboard","Overview","अवलोकन","home"],["activity","Transactions","लेनदेन","adjust"],["budgets","Budgets","बजट","wallet"]];
 const tools=[
+  {id:"intake",icon:"plus",label:["Universal input","सभी तरह के इनपुट"],description:["Start with text, voice, a bill, or a payment screenshot","टेक्स्ट, आवाज़, बिल या भुगतान स्क्रीनशॉट से शुरू करें"]},
   {id:"bills",icon:"calendar",label:["Bills","बिल"],description:["Manage upcoming bills","आने वाले बिल प्रबंधित करें"]},
   {id:"split",icon:"split",label:["Split a bill","बिल बाँटें"],description:["Calculate and share UPI payments","UPI हिस्से निकालें और साझा करें"]},
   {id:"xray",icon:"scan",label:["Bill Check","बिल जाँच"],description:["Review a quote before paying","भुगतान से पहले अनुमान जाँचें"]},
@@ -243,7 +245,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   if (!data) return <main className="workspace-loading">{error ? <><p role="alert">{error}</p><button onClick={()=>{setError("");setRetry(value=>value+1);}}>{t("Try again","फिर कोशिश करें")}</button></> : <p role="status">{t("Opening your workspace…","आपका कार्यक्षेत्र खुल रहा है…")}</p>}</main>;
   const hasBudget=sample || Boolean(data.state.budgets?.[month]);
   const openBudget=()=>setBudget({limits:hasBudget ? Object.fromEntries(data.summary.categories.map(row=>[row.name,row.budget])) : null});
-  const openLog=()=>setLog(true);
+  const openLog=()=>setLog({});
   const openAssistant=()=>setPanel({kind:"assistant"});
   const openExpense=id=>setPanel({kind:"expense",id});
   const openCategory=name=>setPanel({kind:"category",name});
@@ -265,6 +267,22 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   function launchTool(kind) {
     setPanel({kind,routeLink:panel?.routeLink});
   }
+  function routeIntake(choice,draft) {
+    if (choice==="expense" || choice==="sms") {
+      closePanel();
+      setLog({...draft,method:choice==="sms"?"sms":"manual"});
+      return;
+    }
+    const routeLink=panel?.routeLink;
+    if (choice==="split" || choice==="tracked") {
+      setPanel({kind:"split",routeLink,draft:{...draft,tracked:choice==="tracked"}});
+    } else if (choice==="assistant" || choice==="link") {
+      const question=choice==="link" ? t("What can I afford to spend on this purchase?", "इस खरीद पर मैं कितना खर्च कर सकता हूँ?") : draft.text;
+      setPanel({kind:"assistant",routeLink,subject:{question}});
+    } else {
+      setPanel({kind:"xray",routeLink,draft:{...draft,intent:choice}});
+    }
+  }
   function splitFromExpense(id) {
     setPanel({kind:"split",id});
   }
@@ -279,7 +297,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   function dismissProposal(proposal) {
     resolveProposal(proposal,"dismissed").catch(err=>setError(err.message));
   }
-  const panelTitle=panel && ({assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
+  const panelTitle=panel && ({intake:t("Universal input","सभी तरह के इनपुट"),assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
     category:t("Category details","श्रेणी का विवरण"),review:t("Review budget change","बजट बदलाव की समीक्षा"),
     income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर"),tools:t("Tools","टूल्स"),
     split:t("Split a bill","बिल बाँटें"),savings:t("Savings history","बचत का इतिहास"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
@@ -313,13 +331,14 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     <main className="workspace-main">
     {sample&&tab!=="dashboard"&&<aside className="sample-banner"><strong>{t("Sample data","नमूना डेटा")}</strong><button onClick={()=>switchView(false)}>{t("Start my own budget","अपना बजट शुरू करें")}</button></aside>}
     {error&&<div className="error" role="alert">{error}<button aria-label="Dismiss message" onClick={()=>setError("")}>×</button></div>}
-    {tab==="dashboard"&&<Home data={{...data,overview}} t={t} hi={hi} hasBudget={hasBudget} busy={busy} openBudget={openBudget} openAssistant={openAssistant} openBriefing={openBriefing} openLog={openLog} onExpense={openExpense} onCategory={openCategory} onIncome={openIncome} onBills={openBills} proposals={proposals} onReview={proposal=>setPanel({kind:"review",proposal})} onDismiss={dismissProposal} startPersonal={sample?()=>switchView(false):null}/>}
+    {tab==="dashboard"&&<Home data={{...data,overview}} t={t} hi={hi} hasBudget={hasBudget} busy={busy} openBudget={openBudget} openAssistant={openAssistant} openBriefing={openBriefing} openIntake={()=>launchTool("intake")} openLog={openLog} onExpense={openExpense} onCategory={openCategory} onIncome={openIncome} onBills={openBills} proposals={proposals} onReview={proposal=>setPanel({kind:"review",proposal})} onDismiss={dismissProposal} startPersonal={sample?()=>switchView(false):null}/>}
     {tab==="activity"&&<Activity data={{...data,overview}} t={t} hi={hi} openLog={openLog} onExpense={openExpense} onIncome={openIncome} openAssistant={openAssistant}/>}
     {tab==="budgets"&&<Budgets summary={data.summary} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} onCategory={openCategory} openAssistant={openAssistant}/>}
     {panel&&!budget&&<WorkspacePanel title={panelTitle} view={panel.kind} close={closePanel} t={t}>
       {panel.kind==="tools"&&<ToolsLauncher items={tools} openPanel={launchTool} t={t}/>}
-      {panel.kind==="split"&&<Split key={panel.id||"split"} entries={data.state.entries} initialExpense={panel.id} splits={data.splits||[]} updateSplits={updateSplits} mode={mode} locale={hi?"hi-IN":"en-IN"} t={t}/>}
-      {panel.kind==="xray"&&<Xray openAccess={()=>{closePanel();openAccess();}} key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} saveHistory={sample ? null : entry=>updateSavingsHistory(records=>recordSavingsCase(records,entry))} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
+      {panel.kind==="intake"&&<UniversalInput t={t} mode={mode} onRoute={routeIntake} openAccess={()=>{closePanel();openAccess();}}/>}
+      {panel.kind==="split"&&<Split initialDraft={panel.draft} key={panel.id||"split"} entries={data.state.entries} initialExpense={panel.id} splits={data.splits||[]} updateSplits={updateSplits} mode={mode} locale={hi?"hi-IN":"en-IN"} t={t}/>}
+      {panel.kind==="xray"&&<Xray initialDraft={panel.draft} openAccess={()=>{closePanel();openAccess();}} key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} saveHistory={sample ? null : entry=>updateSavingsHistory(records=>recordSavingsCase(records,entry))} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
       {panel.kind==="savings"&&<SavingsHistory records={data.savingsHistory||[]} t={t}
         remove={id=>updateSavingsHistory(records=>records.filter(row=>row.id!==id))}/>}
       {panel.kind==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={data.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}
@@ -336,7 +355,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
         setPanel(currentPanel=>currentPanel===panel?null:currentPanel);
       }} t={t}/>}
     </WorkspacePanel>}
-    {log&&<QuickLog hi={hi} t={t} close={()=>setLog(false)} save={row=>mutate(st=>({...st,entries:[...st.entries,row]}))} mode={mode} openAccess={openAccess}/>}
+    {log&&<QuickLog initialDraft={log} hi={hi} t={t} close={()=>setLog(false)} save={row=>mutate(st=>({...st,entries:[...st.entries,row]}))} mode={mode} openAccess={openAccess}/>}
     {budget&&<BudgetSetup limits={budget.limits} hi={hi} t={t} save={saveBudget} close={()=>setBudget(null)} skip={budget.onboarding?deferBudget:null}/>}
     </main></div>;
 }
