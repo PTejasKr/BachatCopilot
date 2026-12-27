@@ -25,6 +25,18 @@ def main():
             page.get_by_role("button",name=name,exact=True).click()
             for label in ["1. Review estimate","2. Question charges","3. Compare revision"]:
                 page.get_by_role("button",name=label,exact=True).click()
+            page.get_by_role("button",name="2. Question charges",exact=True).click()
+            xray = page.get_by_role("region", name="Visual Bill X-Ray")
+            flagged = xray.get_by_role("group", name="Charges to check").get_by_role("button")
+            expect(flagged).to_have_count([2, 1, 2][index])
+            image = xray.get_by_role("img")
+            sources = []
+            for charge in flagged.all():
+                charge.click()
+                expect(image).to_be_visible()
+                assert image.evaluate("img => img.complete && img.naturalWidth > 0")
+                sources.append(image.get_attribute("src"))
+            assert len(set(sources)) == len(sources)
             page.get_by_role("button",name="5. Record savings",exact=True).click()
             expect(page.get_by_role("button",name="Save to demo history",exact=True)).to_be_disabled()
             page.get_by_role("button",name="4. Match payment",exact=True).click()

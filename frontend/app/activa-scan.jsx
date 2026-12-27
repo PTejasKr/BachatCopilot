@@ -8,6 +8,7 @@ import { money as formatMoney } from "./ui";
 import { TranslateText } from "./translate";
 import BillRevision from "./bill-revision";
 import BillReview from "./bill-review";
+import VisualBillXray from "./visual-bill-xray";
 import SpokenQuote from "./spoken-quote";
 
 const money = (paise) => paise == null ? "Unread" : formatMoney(paise);
@@ -194,6 +195,9 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
             cancel={editing ? () => setEditing(false) : null} onReview={review} onError={setError} t={t} />
         )}
       </section>
+      {showResult && (ready || scan?.status === "review") && !scan.document.incomplete &&
+        <VisualBillXray key={scan.scan_id + "/" + scan.revision} scan={scan}
+          translate={scan.mode === "live"} target={target} t={t}/>}
       {ready && original && <BillRevision key={[original.revision, scan.scan_id, scan.revision].join("/")}
         original={original} revised={scan} stagedPayment={stagedPayment} saveHistory={saveHistory} t={t} />}
       {ready && !original && <>

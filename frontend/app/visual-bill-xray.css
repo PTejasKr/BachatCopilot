@@ -1,0 +1,46 @@
+.visual-xray .visual-xray-rows {
+  display: grid;
+  gap: 8px;
+  margin-block: 14px;
+}
+.visual-xray .visual-xray-rows button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  text-align: start;
+  padding: 12px;
+  border: 1px solid #b68a47;
+}
+.visual-xray .visual-xray-rows button[aria-pressed="true"] {
+  background: #fff1d5;
+  color: #392507;
+  outline: 2px solid #986207;
+  outline-offset: -2px;
+}
+.visual-xray .visual-xray-rows button[aria-pressed="true"] small {
+  color: #654512;
+}
+.visual-xray figure {
+  margin: 12px 0;
+}
+.visual-xray figure img {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  border: 1px solid #b68a47;
+  border-radius: 4px;
+}
+.visual-xray figcaption {
+  margin-block-start: 5px;
+  font-size: .875em;
+}
+.visual-xray-detail {
+  overflow-wrap: anywhere;
+}
+.judge-stage .visual-xray {
+  background: #f4f8f4;
+  color: #17352e;
+  border: 1px solid #b8cbbf;
+  border-radius: 12px;
+  padding: 14px;
+}

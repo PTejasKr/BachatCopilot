@@ -1,5 +1,6 @@
 """Reconcile normalized INR bills and evaluate an explicit set of user choices."""
 
+import re
 from collections import Counter
 from datetime import date
 
@@ -154,6 +155,10 @@ def analyze_bill(doc, corpus, actions=None, *, as_of=None):
             finding["questions"].append("This description and amount repeat. Confirm that both entries are intentional.")
         if not label or label in {"other", "misc", "miscellaneous", "charges", "service charge"} or label.startswith("miscellaneous "):
             finding["questions"].append("Ask what this charge covers.")
+        if doc.get("document_kind") == "estimate" and re.search(r"\(optional\)", label):
+            finding["questions"].append("The estimate labels this optional. Ask what changes if you decline it.")
+        if doc["domain"] == "ac" and re.search(r"\b(refrigerant|gas)\s+(refill|charging|recharge)\b", label):
+            finding["questions"].append("Ask what refrigerant and quantity are included, and whether a leak test is included.")
         action = actions.get(row["id"], "keep")
         if action not in finding["allowed_actions"]:
             raise ValueError(f"Unsupported action for {row['id']}: {action}")

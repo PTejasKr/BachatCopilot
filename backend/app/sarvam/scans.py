@@ -366,6 +366,13 @@ async def correct_scan(scan_id: str, correction: Correction, background_tasks: B
     bill.update(lines=revised_lines, printed_total_paise=correction.printed_total_paise,
                 printed_total_confidence_bps=10000)
     client = make_client()
+    # An edited description or amount may refer to a different printed charge.
+    original_lines = {row["id"]: row for row in previous["lines"]}
+    changed = {row["id"] for row in revised_lines if row["id"] in old_lines and
+               any(row[key] != original_lines[row["id"]][key] for key in ("description", "line_paise"))}
+    if previous["printed_total_paise"] != correction.printed_total_paise:
+        changed.add("printed_total")
+    scan["crops"] = {key: image for key, image in scan.get("crops", {}).items() if key not in changed}
     scan.setdefault("original_document", previous)
     scan["document"] = bill
     scan["trace"]["speech"] = {}

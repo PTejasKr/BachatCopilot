@@ -4,6 +4,7 @@ import cases from "../../generated/judge.json";
 import {recordSavingsCase,savingsSummary} from "../savings-history-state.mjs";
 import {changeSavingsGoals,savingsGoalView} from "../savings-goals-state.mjs";
 import "./judge.css";
+import VisualBillXray from "../visual-bill-xray";
 
 const money=p=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(p/100);
 const steps=["Review estimate","Question charges","Compare revision","Match payment","Record savings","Savings goal","Evidence report"];
@@ -44,7 +45,7 @@ export default function Judge() {
     <section className="judge-stage" aria-label={steps[step]}>
       <h2>{steps[step]}</h2>
       {step===0&&<><Document doc={c.original}/><a href={asset+".pdf"} target="_blank" rel="noreferrer">Open original sample PDF</a><p>Check every line and the printed total before accepting an extraction.</p></>}
-      {step===1&&<><p>{c.note}</p><h3>Prepared negotiation message</h3><blockquote>Please explain the quoted charges before I approve the work. {c.note} Please send an itemised revised invoice with any agreed changes.</blockquote><p>This is a prepared sample message. A suspected issue needs merchant clarification.</p></>}
+      {step===1&&<><VisualBillXray key={c.id} scan={c.xray}/><p>{c.note}</p><h3>Prepared negotiation message</h3><blockquote>Please explain the quoted charges before I approve the work. {c.note} Please send an itemised revised invoice with any agreed changes.</blockquote><p>This is a prepared sample message. A suspected issue needs merchant clarification.</p></>}
       {step===2&&<><div className="judge-documents"><Document doc={c.original}/><Document doc={c.revised}/></div>
         <p className="judge-total">{c.comparison.delta_paise<0?"Invoice reduction":"Invoice increase"} <strong>{money(Math.abs(c.comparison.delta_paise))}</strong></p>
         <ul>{c.comparison.lines.filter(l=>l.status!=="unchanged").map((l,i)=><li key={i}>{l.original_id?c.original.lines.find(r=>r.id===l.original_id)?.description:"Added item"} — {l.status.replaceAll("_"," ")} — {money(l.delta_paise)}</li>)}</ul>
