@@ -8,7 +8,7 @@ BachatCopilot helps Indian households see how much they have left to spend, chec
 
 ![BachatCopilot Overview showing the amount available to spend, budget categories, and shortcuts for Bill Check and UPI Split](docs/demo/bachatcopilot-overview.webp)
 
-The 15-second video shows the Activa replay and how a ₹180 share goes from pending to settled. Instant Demo runs locally without an API key or Sarvam credits. A public URL still needs deployment. See the [deployment guide](docs/DEPLOYMENT.md).
+The 15-second video shows the Activa replay and how a ₹180 share goes from pending to settled. Instant Demo runs locally without an API key or Sarvam credits. [Open the public preview](https://bachatcopilot-43vn.onrender.com/app), or see the [deployment guide](docs/DEPLOYMENT.md).
 
 ## Try it in 60 seconds
 
@@ -30,6 +30,14 @@ The 15-second video shows the Activa replay and how a ₹180 share goes from pen
 4. Select **Download redacted evidence PDF** while the scans are available. The PDF contains the financial extracts, changes, and payment match status. It omits source images, personal fields, and payment references.
 
 Try the [three labeled synthetic cases](fixtures/phase1-validation/) and see the [expected results and remaining validation](pre_collab.md#teammate-checklist).
+
+## Compare a spoken quote
+
+After a Bill Check scan is ready, open **Compare a spoken quote**. Type a recap or confirm recording permission and use **Record for Sarvam**. Review the transcript, speaker, price or range, and whether the quote includes the same work, parts, and taxes as the written estimate. Sarvam can suggest excerpts. You confirm the comparison fields.
+
+For a keyless walkthrough, choose **Try a sample → Run Activa sample scan**, open the spoken quote tool, then select **Try voice sample**. Confirm the sample ₹1,000 quote to compare it with the ₹1,154 written estimate. Switch scope to **Parts were quoted separately** to see when the app asks for clarification without calculating a difference.
+
+**Prepare message** gives you an editable clarification in your selected language. English and Hindi work from templates. Telugu, Tamil, Marathi, and Bengali use Mayura when available, while the app inserts the reviewed amounts. Use Bulbul playback in live mode, or copy the draft to share it yourself.
 
 ## Sarvam integrations
 

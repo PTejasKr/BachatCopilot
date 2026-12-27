@@ -36,10 +36,12 @@ Start from the branch containing this handoff. The feature commits include the c
 
 **Known case to reproduce** — Sarvam sometimes returned the scooter pickup and miscellaneous charges as both line items and document-level adjustments. The app blocked the unreconciled total. Use the review panel to remove duplicate charges or adjustments and add anything the scan missed. A fresh live test of the synthetic revised scooter invoice returned two duplicate adjustments, and the corrected invoice reconciled to ₹1,324.50. Repeat that correction in the desktop and mobile UI and confirm the proposed and saved figures use the reconciled amount.
 
-## Next build after validation
+## Voice comparison and negotiation
 
-- **Spoken quote versus written bill.** Reuse the [voice recorder](frontend/app/voice.jsx) and [Bill Check scanner](frontend/app/activa-scan.jsx). Start with a short user recap or consented clip. Use Saaras for transcription and 105B for structured scope, amounts, and exclusions. Ask the user to confirm the transcript before comparing. Show the relevant words and bill lines, and calculate differences in integer paise. Test “₹1,500 including parts” and “₹1,500 plus parts” as different cases. Unclear audio should prompt review.
-- **Multilingual negotiation.** Draft a clarification grounded in the reviewed differences. Use Mayura for translation and Bulbul for playback on request. Test that changing a line also updates the wording and speech. The user previews any message before sharing.
+- **Implemented.** The new Bill Check flow uses Saaras for a short recap or consented clip, then gives the user a chance to check the wording, speaker, amount, range, and scope. 105B can suggest transcript excerpts. The written estimate and spoken amount are compared in integer paise.
+- **Clarify the difference.** Review or edit an English, Hindi, or Mayura-translated draft. Bulbul can read the selected message aloud. No message is sent automatically.
+- **Remaining validation.** Try the voice flow with a consented real quote and the corresponding written estimate. Check recording permissions and playback on a physical phone. The public link runs the Phase 1 and Phase 2 release until the Phase 3 commits are deployed.
+
 - **After the core flow is ready.** Add the universal input, then a limited Buy Smart pilot with permitted retailer data or customer-supplied quotes. Add savings goals after that. See the [full implementation roadmap](docs/IMPLEMENTATION_PLAN.md).
 
 ## Code and test entry points
