@@ -8,7 +8,7 @@ BachatCopilot helps Indian households see how much they have left to spend, chec
 
 ![BachatCopilot Overview showing the amount available to spend, budget categories, and shortcuts for Bill Check and UPI Split](docs/demo/bachatcopilot-overview.webp)
 
-The 15-second video shows the Activa replay and how a ₹180 share goes from pending to settled. Instant Demo runs locally without an API key or Sarvam credits. [Open the public preview](https://bachatcopilot-43vn.onrender.com/app), or see the [deployment guide](docs/DEPLOYMENT.md).
+The 15-second video shows the Activa replay and how a ₹180 share goes from pending to settled. Instant Demo works on the public preview and locally without an API key or Sarvam credits. [Open the public preview](https://bachatcopilot-43vn.onrender.com/app), or see the [deployment guide](docs/DEPLOYMENT.md).
 
 ## Try it in 60 seconds
 
@@ -126,9 +126,10 @@ Open [localhost:3000](http://localhost:3000) and choose **Try instant demo**. Th
 
 ### Verification
 
-The current build passed **153 backend tests**, **4 frontend tests**, and the Next.js production build. Tests cover invoice reconciliation, payment matching, duplicate history entries, and PDF redaction. The three cases use synthetic documents.
+The Phase 3 release passed **162 backend tests**, **4 frontend tests**, and the Next.js production build. Tests cover invoice reconciliation, payment matching, duplicate history entries, and PDF redaction. The three cases use synthetic documents.
 
 ~~~powershell
+python -B scripts/smoke_release.py
 python -m pytest -q backend/tests
 node --test frontend/app/share-state.test.mjs frontend/app/savings-history-state.test.mjs
 cd frontend

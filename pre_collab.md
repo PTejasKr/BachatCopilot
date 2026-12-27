@@ -1,12 +1,13 @@
 # BachatCopilot collaboration handoff
 
-Our next milestone is a reliable public demo of Bill Check. A user should be able to upload an unfamiliar estimate, compare a revised invoice, attach matching payment evidence, and export a redacted report. The next feature after that is comparing a spoken quote with the written bill.
+Phases 1–3 are live on the [public Render preview](https://bachatcopilot-43vn.onrender.com/app). This handoff covers the remaining real-world checks and the next product work.
 
-## What is already implemented
+## What is live
 
-- **Phase 1** supports live Sarvam extraction for scooter estimates, AC quotes, and general INR bills. Customers can correct extracted fields, choose eligible price changes, and hear a revised negotiation message.
-- **Phase 2** compares the original and revised documents, matches UPI screenshots or bank SMS, saves matched cases to browser-local savings history, and downloads a redacted PDF. The PDF uses reviewed financial extracts with generic line labels.
-- The three synthetic cases passed through the API and through Chromium with live Sarvam and SMS evidence. Scooter and AC were checked at desktop width, and retail at a mobile viewport. A real retail PDF also went through live extraction one invoice at a time. The three printed totals agreed with the source and needed explicit review. A real estimate-to-revised-invoice pair and the public deployment remain open.
+- **Phase 1** supports live Sarvam extraction for INR estimates and invoices. Users can correct, add, or remove rows before confirming the total.
+- **Phase 2** compares original and revised documents, checks payment evidence, records unique cases in browser-local history, and exports a redacted PDF.
+- **Phase 3** compares a reviewed spoken quote with the written estimate and drafts an editable clarification in the selected language. Live Sarvam tests covered transcription, excerpt suggestions, Tamil translation, and playback.
+- The public Activa sample compared ₹1,000 spoken with ₹1,154 written and showed a ₹154 difference. Desktop and mobile Chromium checks used synthetic data. The redacted Myntra PDF covered real extraction. A matching real estimate and revised invoice remain open.
 
 Start from the branch containing this handoff. The feature commits include the code, dependency update, tests, and synthetic fixtures. Keep .env, real bills, keys, and generated output out of Git.
 
@@ -14,9 +15,9 @@ Start from the branch containing this handoff. The feature commits include the c
 
 | Owner | First task | Completion check |
 | --- | --- | --- |
-| **Teammate** | Repeat the walkthrough on a physical phone and validate a consented, redacted estimate and revised invoice from the same job. | Leave a short test record with device, file type, expected and observed amounts, corrections needed, and links to fixes. |
-| **Project lead** | Publish using the [deployment guide](docs/DEPLOYMENT.md) and update the demo recording. | A fresh mobile browser can open the app, use the labeled replay, and complete an authorized live scan. |
-| **Next build** | Add spoken quote versus written estimate after the comparison flow is stable. Work on a separate branch so it can be tested independently. | A confirmed voice recap can be compared to a written quote, with transcript evidence and an exact amount difference. |
+| **Teammate** | On a physical phone, record a consented quote, compare it with its written estimate, and play back the clarification. If a revised invoice is available, test the full comparison and export. | Record the phone, browser, expected and observed amounts, and any corrections needed. Keep customer files outside Git. |
+| **Project lead** | Maintain the public demo and share the live link for review. | Run the keyless release check below. The public service supports Instant Demo and BYOK. Shared Access Code can be enabled later if needed. |
+| **Next build** | Start universal input and route typed requests, URLs, uploads, and voice recaps to the existing screens. | Unclear inputs ask for clarification. Financial records still require explicit confirmation. |
 
 ## Teammate checklist
 
@@ -40,7 +41,7 @@ Start from the branch containing this handoff. The feature commits include the c
 
 - **Implemented.** The new Bill Check flow uses Saaras for a short recap or consented clip, then gives the user a chance to check the wording, speaker, amount, range, and scope. 105B can suggest transcript excerpts. The written estimate and spoken amount are compared in integer paise.
 - **Clarify the difference.** Review or edit an English, Hindi, or Mayura-translated draft. Bulbul can read the selected message aloud. No message is sent automatically.
-- **Remaining validation.** Try the voice flow with a consented real quote and the corresponding written estimate. Check recording permissions and playback on a physical phone. The public link runs the Phase 1 and Phase 2 release until the Phase 3 commits are deployed.
+- **Remaining validation.** Try the voice flow with a consented real quote and the corresponding written estimate. Check recording permissions and playback on a physical phone. The public link includes Phase 3.
 
 - **After the core flow is ready.** Add the universal input, then a limited Buy Smart pilot with permitted retailer data or customer-supplied quotes. Add savings goals after that. See the [full implementation roadmap](docs/IMPLEMENTATION_PLAN.md).
 
@@ -53,9 +54,10 @@ Start from the branch containing this handoff. The feature commits include the c
 | History | [Browser history and deduplication](frontend/app/savings-history-state.mjs) |
 | Regression fixtures | [Synthetic PDFs and payments](fixtures/phase1-validation/) · [Original values](fixtures/phase1-validation/expected.json) · [Revised values](fixtures/phase1-validation/revised-expected.json) |
 
-Run the following from the repository root, then build from frontend.
+Run the following from the repository root, then build from frontend. The first command checks the public release without an API key.
 
 ~~~powershell
+python -B scripts/smoke_release.py
 python -B -m pytest -q -p no:cacheprovider backend/tests
 node --test frontend/app/share-state.test.mjs frontend/app/savings-history-state.test.mjs
 git diff --check
