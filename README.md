@@ -137,3 +137,5 @@ npm run build
 ~~~
 
 [Access and replay tests](backend/tests/test_access.py) · [Sarvam pipeline tests](backend/tests/test_sarvam_pipeline.py) · [Reminder placeholder tests](backend/tests/test_reminder_guard.py) · [Share tracker tests](frontend/app/share-state.test.mjs)
+
+Try the [interactive judge walkthrough](https://bachatcopilot-43vn.onrender.com/judge) with three synthetic bill cases, payment matching, duplicate-safe history, savings goals and redacted evidence PDFs. No API key or account is required. Prepared fixture data is clearly labelled and no live Sarvam calls are made in this walkthrough.

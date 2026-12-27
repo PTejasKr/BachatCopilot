@@ -188,6 +188,7 @@ export default function Landing() {
         <p className="landing-intro">Log an expense in seconds. See what it does to your budget.</p>
         <div className="landing-actions">
           <button className="landing-primary" type="button" onClick={demo}>Try instant demo</button>
+          <a href="/judge">Experience BachatCopilot</a>
           <button type="button" onClick={openBillReplay}>Bill Check <Icon name="arrow" size={16}/></button>
         </div>
       </>}><PhonePreview saved={saved}/></PhoneScrollHero>

@@ -116,7 +116,7 @@ def document_table(index, document, width):
     return table(rows, [width-186, 44, 68, 74], [(len(rows)-1, TINT)])
 
 
-def render_evidence_report(original, revised, comparison, payment):
+def render_evidence_report(original, revised, comparison, payment, *, synthetic=False):
     buffer = BytesIO()
     pdf = SimpleDocTemplate(
         buffer, pagesize=A4, leftMargin=39, rightMargin=39, topMargin=40, bottomMargin=47,
@@ -129,7 +129,7 @@ def render_evidence_report(original, revised, comparison, payment):
     before = indexed_lines(original, "O")
     after = indexed_lines(revised, "R")
     story = [
-        Paragraph("BACHATCOPILOT / BILL CHECK", SMALL),
+        Paragraph("SYNTHETIC JUDGE DEMO / NOT A REAL PAYMENT" if synthetic else "BACHATCOPILOT / BILL CHECK", SMALL),
         Paragraph("Redacted evidence report", TITLE),
         Paragraph("Reviewed financial extracts from the original and revised documents. "
                   "Line labels use categories. Source images, personal details and payment references are omitted.", SMALL),

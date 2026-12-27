@@ -7,6 +7,8 @@ from bachatcopilot.finance import seed
 
 
 def main():
+    from export_judge import export_judge
+    export_judge()
     corpus = load_corpus()
     demos = [load_demo(demo_id, corpus) for demo_id in DEMO_IDS]
     config = read_json(ROOT / "config/languages.json")
