@@ -27,16 +27,20 @@ const tabs=[["dashboard","Overview","अवलोकन","home"],["activity","Tr
 const tools=[
   {id:"intake",icon:"plus",label:["Universal input","सभी तरह के इनपुट"],description:["Start with text, voice, a bill, or a payment screenshot","टेक्स्ट, आवाज़, बिल या भुगतान स्क्रीनशॉट से शुरू करें"]},
   {id:"buy-smart",icon:"wallet",label:["Buy Smart","स्मार्ट खरीद"],description:["Compare a product listing with other offers","प्रोडक्ट की कीमत दूसरे ऑफ़र से मिलाएँ"]},
-  {id:"bills",icon:"calendar",label:["Bills","बिल"],description:["Manage upcoming bills","आने वाले बिल प्रबंधित करें"]},
+  {id:"bills",icon:"calendar",label:["Bill calendar","बिल कैलेंडर"],description:["Manage upcoming bills","आने वाले बिल प्रबंधित करें"]},
   {id:"split",icon:"split",label:["Split a bill","बिल बाँटें"],description:["Calculate and share UPI payments","UPI हिस्से निकालें और साझा करें"]},
   {id:"xray",icon:"scan",label:["Bill Check","बिल जाँच"],description:["Review a quote before paying","भुगतान से पहले अनुमान जाँचें"]},
   {id:"savings",icon:"wallet",label:["Savings history","बचत का इतिहास"],description:["Review paid invoice comparisons","भुगतान वाले बिलों की तुलना देखें"]},
   {id:"goals",icon:"leaf",label:["Savings goals","बचत के लक्ष्य"],description:["Set targets and assign payment-matched savings","लक्ष्य तय करें और पुष्ट बचत जोड़ें"]},
   {id:"assistant",icon:"spark",label:["Voiced Assistant","आवाज़ वाला सहायक"],description:["Ask about your money or hear a briefing","अपने पैसों के बारे में पूछें या सार सुनें"]},
 ];
+const isTab = id => tabs.some(([key]) => key === id);
+const isTool = id => tools.some(tool => tool.id === id);
+const isPanelRoute = id => ["briefing", "xray-replay", "tools"].includes(id) || isTool(id);
+
 function route(){
   const id=location.hash.slice(1) || location.pathname.slice(1);
-  return id==="briefing" || id==="xray-replay" || id==="tools" || tabs.some(tab=>tab[0]===id) || tools.some(tool=>tool.id===id)?id:"dashboard";
+  return isTab(id) || isPanelRoute(id) ? id : "dashboard";
 }
 function current(key){
   const raw=localStorage.getItem(key);
@@ -101,8 +105,16 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     let canceled=false;
     function navigate(event) {
       const next=route();
-      if (next==="briefing" || next==="xray-replay" || next==="tools" || tools.some(tool=>tool.id===next)) {
-        setPanel({kind:next==="briefing"?"assistant":next==="xray-replay"?"xray":next,autoBrief:next==="briefing",replay:next==="xray-replay",routeLink:true});
+      if (isPanelRoute(next)) {
+        const previous = event?.oldURL ? new URL(event.oldURL).hash.slice(1) || "dashboard" : null;
+        const origin = history.state?.workspaceTab;
+        if (isTab(origin)) setTab(origin);
+        else if (isTab(previous)) {
+          setTab(previous);
+          history.replaceState({...history.state, workspaceTab: previous}, "");
+        }
+        setPanel({kind:next==="briefing"?"assistant":next==="xray-replay"?"xray":next,
+          autoBrief:next==="briefing",replay:next==="xray-replay",routeLink:true});
         return;
       }
       setPanel(null);
@@ -129,7 +141,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
           if (!canceled) {
             localStorage.setItem(key,JSON.stringify(fresh));
             setData(fresh);
-            if (route()!=="xray-replay" && !sample && (startBudget || !fresh.setupDeferred) && !state.budgets?.[month]) setBudget({onboarding:true});
+            if (isTab(route()) && !sample && (startBudget || !fresh.setupDeferred) && !state.budgets?.[month]) setBudget({onboarding:true});
           }
         });
       }catch(err){if(!canceled)setError(err.message)}finally{if(!canceled)setBusy(false)}
@@ -263,12 +275,12 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   const hasBudget=sample || Boolean(data.state.budgets?.[month]);
   const openBudget=()=>setBudget({limits:hasBudget ? Object.fromEntries(data.summary.categories.map(row=>[row.name,row.budget])) : null});
   const openLog=()=>setLog({});
-  const openAssistant=()=>setPanel({kind:"assistant"});
+  const openAssistant=()=>launchTool("assistant");
   const openExpense=id=>setPanel({kind:"expense",id});
   const openCategory=name=>setPanel({kind:"category",name});
-  const openBriefing=()=>setPanel({kind:"assistant",autoBrief:true});
+  const openBriefing=()=>launchTool("briefing");
   const openIncome=id=>setPanel({kind:"income",id});
-  const openBills=id=>setPanel({kind:"bills",id});
+  const openBills=id=>launchTool("bills",{id});
   const overview=data.overview||initialOverview(sample,localDay());
   const selectedExpense=panel?.kind==="expense" ? data.state.entries.find(row=>row.id===panel.id) : null;
   const selectedCategory=panel?.kind==="category" ? data.summary.categories.find(row=>row.name===panel.name) : null;
@@ -278,11 +290,16 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
       proposed_action:{type:"shift_budget",from_category:"Shopping",to_category:"Food",amount_paise:50000}});
   }
   function closePanel() {
-    if(panel?.routeLink) history.replaceState(null,"","#"+tab);
     setPanel(null);
+    if (!panel?.routeLink) return;
+    if (history.state?.workspaceTab === tab) history.back();
+    else history.replaceState(history.state, "", "#" + tab);
   }
-  function launchTool(kind) {
-    setPanel({kind,routeLink:panel?.routeLink});
+  function launchTool(destination, fields = {}) {
+    if (isPanelRoute(route())) history.replaceState(history.state, "", "#" + destination);
+    else history.pushState({...history.state, workspaceTab: tab}, "", "#" + destination);
+    setPanel({kind: destination === "briefing" ? "assistant" : destination,
+      autoBrief: destination === "briefing", routeLink: true, ...fields});
   }
   function routeIntake(choice,draft) {
     if (choice==="expense" || choice==="sms") {
@@ -290,27 +307,26 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
       setLog({...draft,method:choice==="sms"?"sms":"manual"});
       return;
     }
-    const routeLink=panel?.routeLink;
     if (choice==="split" || choice==="tracked") {
-      setPanel({kind:"split",routeLink,draft:{...draft,tracked:choice==="tracked"}});
+      launchTool("split",{draft:{...draft,tracked:choice==="tracked"}});
     } else if (choice==="link") {
-      setPanel({kind:"buy-smart",routeLink,link:draft.link});
+      launchTool("buy-smart",{link:draft.link});
     } else if (choice==="assistant" || choice==="budget") {
       const question=choice==="budget" ? t("What can I afford to spend on this purchase?", "इस खरीद पर मैं कितना खर्च कर सकता हूँ?") : draft.text;
-      setPanel({kind:"assistant",routeLink,subject:{question}});
+      launchTool("assistant",{subject:{question}});
     } else {
-      setPanel({kind:"xray",routeLink,draft:{...draft,intent:choice}});
+      launchTool("xray",{draft:{...draft,intent:choice}});
     }
   }
   function splitFromExpense(id) {
-    setPanel({kind:"split",id});
+    launchTool("split",{id});
   }
   function askAboutExpense(expense) {
-    setPanel({kind:"assistant",subject:{expense,label:`${expense.merchant} · ${money(expense.amount_paise)}`,
+    launchTool("assistant",{subject:{expense,label:`${expense.merchant} · ${money(expense.amount_paise)}`,
       question:t("How does this fit my budget?","यह खर्च मेरे बजट में कैसे बैठता है?")}});
   }
   function askAboutCategory(category) {
-    setPanel({kind:"assistant",subject:{category,label:hi?hiCategories[categories.indexOf(category)]:category,
+    launchTool("assistant",{subject:{category,label:hi?hiCategories[categories.indexOf(category)]:category,
       question:t("Am I on budget here?","क्या यह खर्च बजट के अंदर है?")}});
   }
   function dismissProposal(proposal) {
@@ -338,22 +354,22 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
       </details>
     </header>
     <nav className="workspace-nav" aria-label={t("Main navigation","मुख्य मेनू")}>
-      {tabs.map(([id,en,hindi,icon])=><a key={id} href={"#"+id} aria-current={tab===id?"page":undefined}><Icon name={icon} size={18}/>{t(en,hindi)}</a>)}
-      <button type="button" className="tool-nav-button tools-trigger" aria-haspopup="dialog" aria-expanded={panel?.kind==="tools"} onClick={()=>setPanel({kind:"tools"})}>
+      {tabs.map(([id,en,hindi,icon])=><a key={id} href={"#"+id} aria-current={tab===id&&!panel?.routeLink?"page":undefined}><Icon name={icon} size={18}/>{t(en,hindi)}</a>)}
+      <button type="button" className="tool-nav-button tools-trigger" aria-haspopup="dialog" aria-expanded={panel?.kind==="tools"} onClick={()=>launchTool("tools")}>
         <Icon name="dashboard" size={18}/>{t("Tools","टूल्स")}
       </button>
       <div className="desktop-tools">{tools.map(({id,icon,label})=>
-        <button key={id} type="button" className="tool-nav-button" aria-haspopup="dialog" onClick={()=>launchTool(id)}><Icon name={icon} size={18}/>{t(...label)}</button>)}
+        <button key={id} type="button" className="tool-nav-button" aria-haspopup="dialog" aria-current={panel?.kind===id?"page":undefined} onClick={()=>launchTool(id)}><Icon name={icon} size={18}/>{t(...label)}</button>)}
       </div>
     </nav>
     </aside>
     <main className="workspace-main">
     {sample&&tab!=="dashboard"&&<aside className="sample-banner"><strong>{t("Sample data","नमूना डेटा")}</strong><button onClick={()=>switchView(false)}>{t("Start my own budget","अपना बजट शुरू करें")}</button></aside>}
     {error&&<div className="error" role="alert">{error}<button aria-label="Dismiss message" onClick={()=>setError("")}>×</button></div>}
-    {tab==="dashboard"&&<Home data={{...data,overview}} t={t} hi={hi} hasBudget={hasBudget} busy={busy} openBudget={openBudget} openAssistant={openAssistant} openBriefing={openBriefing} openIntake={()=>launchTool("intake")} openLog={openLog} onExpense={openExpense} onCategory={openCategory} onIncome={openIncome} onBills={openBills} proposals={proposals} onReview={proposal=>setPanel({kind:"review",proposal})} onDismiss={dismissProposal} startPersonal={sample?()=>switchView(false):null}/>}
+    {tab==="dashboard"&&<Home data={{...data,overview}} t={t} hi={hi} hasBudget={hasBudget} busy={busy} openBudget={openBudget} openAssistant={openAssistant} openBriefing={openBriefing} openIntake={()=>launchTool("intake")} openTools={()=>launchTool("tools")} openLog={openLog} onExpense={openExpense} onCategory={openCategory} onIncome={openIncome} onBills={openBills} proposals={proposals} onReview={proposal=>setPanel({kind:"review",proposal})} onDismiss={dismissProposal} startPersonal={sample?()=>switchView(false):null}/>}
     {tab==="activity"&&<Activity data={{...data,overview}} t={t} hi={hi} openLog={openLog} onExpense={openExpense} onIncome={openIncome} openAssistant={openAssistant}/>}
     {tab==="budgets"&&<Budgets summary={data.summary} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} openGoals={()=>launchTool("goals")} onCategory={openCategory} openAssistant={openAssistant}/>}
-    {panel&&!budget&&<WorkspacePanel title={panelTitle} view={panel.kind} close={closePanel} t={t}>
+    {panel&&!budget&&<WorkspacePanel title={panelTitle} description={tools.find(tool=>tool.id===panel.kind)?.description} view={panel.kind} close={closePanel} openTools={isTool(panel.kind) ? ()=>launchTool("tools") : undefined} t={t}>
       {panel.kind==="tools"&&<ToolsLauncher items={tools} openPanel={launchTool} t={t}/>}
       {panel.kind==="buy-smart"&&<BuySmart initialLink={panel.link} t={t} mode={mode} openAccess={()=>{closePanel();openAccess();}}/>}
       {panel.kind==="intake"&&<UniversalInput t={t} mode={mode} onRoute={routeIntake} openAccess={()=>{closePanel();openAccess();}}/>}

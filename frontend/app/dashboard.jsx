@@ -55,7 +55,7 @@ function latest(rows) {
   return rows.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date));
 }
 
-export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,openBriefing,openIntake,openLog,onExpense,onCategory,onIncome,onBills,proposals,onReview,onDismiss,startPersonal}) {
+export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,openBriefing,openIntake,openTools,openLog,onExpense,onCategory,onIncome,onBills,proposals,onReview,onDismiss,startPersonal}) {
   const [riverOpen,setRiverOpen]=useState(false);
   const riverTrigger=useRef(null);
   const riverTitle=useRef(null);
@@ -114,6 +114,7 @@ export default function Home({data,t,hi,busy,hasBudget,openBudget,openAssistant,
     {sampleReview&&review}
     </div>
     <div className="sixpence-shortcuts">
+      <button onClick={openTools} aria-haspopup="dialog"><Icon name="dashboard"/>{t("All tools","सभी टूल्स")}</button>
       <button onClick={openBriefing} aria-haspopup="dialog"><Icon name="play"/>{t("Play daily briefing","दैनिक सार सुनें")}</button>
     </div>
   </div>;

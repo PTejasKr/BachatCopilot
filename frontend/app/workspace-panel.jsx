@@ -3,7 +3,7 @@
 import {useEffect,useRef} from "react";
 import {Icon} from "./ui";
 
-export default function WorkspacePanel({title,view,close,t,children}) {
+export default function WorkspacePanel({title,description,view,close,openTools,t,children}) {
   const dialog=useRef(null);
   const heading=useRef(null);
   useEffect(()=>{
@@ -13,9 +13,10 @@ export default function WorkspacePanel({title,view,close,t,children}) {
     return ()=>{
       element.close();
       queueMicrotask(()=>{
-        if(opener instanceof HTMLElement && opener.isConnected && !document.querySelector("dialog[open]")) {
-          opener.focus({preventScroll:true});
-        }
+        if (document.querySelector("dialog[open]")) return;
+        const target = opener instanceof HTMLElement && opener !== document.body && opener.isConnected
+          ? opener : document.querySelector('.workspace-nav a[aria-current="page"]');
+        target?.focus({preventScroll:true});
       });
     };
   },[]);
@@ -25,9 +26,17 @@ export default function WorkspacePanel({title,view,close,t,children}) {
   },[view]);
   return <dialog className="workspace-panel" data-view={view} ref={dialog} aria-labelledby="workspace-panel-title" onCancel={event=>{event.preventDefault();close();}}>
     <header className="section-title workspace-panel-header">
-      <h2 id="workspace-panel-title" ref={heading} tabIndex={-1}>{title}</h2>
-      <button type="button" className="square" onClick={close} aria-label={t("Close panel","पैनल बंद करें")}><Icon name="close"/></button>
+      <div className="workspace-panel-title">
+        <h2 id="workspace-panel-title" ref={heading} tabIndex={-1}>{title}</h2>
+        {description && <p>{t(...description)}</p>}
+      </div>
+      <div className="workspace-panel-nav">
+        {openTools && <button type="button" onClick={openTools}>
+          <Icon name="dashboard" size={16}/>{t("All tools","सभी टूल्स")}
+        </button>}
+        <button type="button" className="square" onClick={close} aria-label={t("Close panel","पैनल बंद करें")}><Icon name="close"/></button>
+      </div>
     </header>
-    {children}
+    <div className="workspace-panel-body">{children}</div>
   </dialog>;
 }
