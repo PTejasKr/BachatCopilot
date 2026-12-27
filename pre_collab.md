@@ -55,6 +55,12 @@ Start from the branch containing this handoff. The feature commits include the c
 - An approved Flipkart Affiliate account can enable exact product-ID lookup with the variables in [.env.example](.env.example). Other links and unavailable feeds use manually entered offers. Prices and availability for those offers come from the person reviewing the source.
 - Users can transcribe a consented short quote with Saaras and ask Sarvam 105B for reviewable excerpts. Enter any uncertain fields manually. See the [full implementation roadmap](docs/IMPLEMENTATION_PLAN.md).
 
+## Savings goals
+
+- Open **Tools → Savings goals**, or use **Savings goals** from Budgets. Set a target amount and optional date, then confirm contributions from payment-matched comparisons saved in Savings History.
+- Each bill reduction can contribute to one goal. Undo a contribution to release it. Removing the saved comparison also removes its contribution. The scooter and AC cases offer ₹507.00 in contributions. The ₹11.80 retail increase stays in Savings History, which shows a ₹495.20 net reduction.
+- Goals and allocations are stored in the current browser workspace. Progress tracks the amounts the user assigns.
+
 ## Code and test entry points
 
 | Area | Entry point |
@@ -69,7 +75,7 @@ Run the following from the repository root, then build from frontend. The first 
 ~~~powershell
 python -B scripts/smoke_release.py
 python -B -m pytest -q -p no:cacheprovider backend/tests
-node --test frontend/app/share-state.test.mjs frontend/app/savings-history-state.test.mjs frontend/app/universal-input-state.test.mjs frontend/app/buy-smart-state.test.mjs
+node --test frontend/app/share-state.test.mjs frontend/app/savings-history-state.test.mjs frontend/app/universal-input-state.test.mjs frontend/app/buy-smart-state.test.mjs frontend/app/savings-goals-state.test.mjs
 git diff --check
 Set-Location frontend
 npm run build

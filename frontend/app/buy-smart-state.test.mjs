@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareOffers, priceInPaise, purchaseLink } from "./buy-smart-state.mjs";
+import { compareOffers, purchaseLink } from "./buy-smart-state.mjs";
+import { priceInPaise } from "./money-state.mjs";
 
 const target = { model: "EP-T2510NBNGIN", variant: "Black, adapter only", condition: "new", location: "Mumbai" };
 const offer = { ...target, stock: "confirmed", price: "749.25", delivery: "40.80" };

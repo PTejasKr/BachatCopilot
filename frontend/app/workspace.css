@@ -178,7 +178,12 @@ button.expense-row:hover, button.category-row:hover { border-color: var(--line);
   border-radius: 18px;
   box-shadow: 0 22px 65px #0008;
 }
-.buy-smart { display: grid; gap: 12px; }
+.buy-smart, .savings-goals { display: grid; gap: 12px; }
+.savings-goals fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.savings-goals legend { font-weight: 650; }
+.savings-goals progress { width: 100%; accent-color: var(--accent); }
+.goal-contributions { display: grid; gap: 8px; padding-inline-start: 18px; }
+.goal-contributions li button { margin-inline-start: 8px; }
 .buy-smart fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .buy-smart details { margin-block: 12px; }
 .buy-smart form + .pair { margin-top: 12px; }

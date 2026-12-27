@@ -5,6 +5,8 @@ import BudgetSetup from "./budget-setup";
 import BudgetReview from "./budget-review";
 import Xray from "./xray";
 import SavingsHistory from "./savings-history";
+import SavingsGoals from "./savings-goals";
+import { changeSavingsGoals, removeMissingContributions } from "./savings-goals-state.mjs";
 import { recordSavingsCase } from "./savings-history-state.mjs";
 import {ExpenseDetail,QuickLog,Split} from "./forms";
 import Assistant from "./assistant";
@@ -29,6 +31,7 @@ const tools=[
   {id:"split",icon:"split",label:["Split a bill","बिल बाँटें"],description:["Calculate and share UPI payments","UPI हिस्से निकालें और साझा करें"]},
   {id:"xray",icon:"scan",label:["Bill Check","बिल जाँच"],description:["Review a quote before paying","भुगतान से पहले अनुमान जाँचें"]},
   {id:"savings",icon:"wallet",label:["Savings history","बचत का इतिहास"],description:["Review paid invoice comparisons","भुगतान वाले बिलों की तुलना देखें"]},
+  {id:"goals",icon:"leaf",label:["Savings goals","बचत के लक्ष्य"],description:["Set targets and assign payment-matched savings","लक्ष्य तय करें और पुष्ट बचत जोड़ें"]},
   {id:"assistant",icon:"spark",label:["Voiced Assistant","आवाज़ वाला सहायक"],description:["Ask about your money or hear a briefing","अपने पैसों के बारे में पूछें या सार सुनें"]},
 ];
 function route(){
@@ -203,9 +206,21 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
       const records = existing.savingsHistory || [];
       const updated = update(records);
       if (updated === records) return false;
-      const next = { ...existing, savingsHistory: updated };
+      const savingsGoals = removeMissingContributions(existing.savingsGoals, updated);
+      const next = { ...existing, savingsHistory: updated, savingsGoals };
       localStorage.setItem(key, JSON.stringify(next));
       setData(next);
+      return true;
+    });
+  }
+  async function updateSavingsGoals(action) {
+    return locked(key, () => {
+      const existing = current(key) || data;
+      const previous = existing.savingsGoals || { goals: [], allocations: {} };
+      const savingsGoals = changeSavingsGoals(previous, existing.savingsHistory || [], action);
+      if (savingsGoals === previous) return false;
+      const next = { ...existing, savingsGoals };
+      localStorage.setItem(key, JSON.stringify(next));setData(next);
       return true;
     });
   }
@@ -304,7 +319,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   const panelTitle=panel && ({intake:t("Universal input","सभी तरह के इनपुट"),"buy-smart":t("Buy Smart","स्मार्ट खरीद"),assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
     category:t("Category details","श्रेणी का विवरण"),review:t("Review budget change","बजट बदलाव की समीक्षा"),
     income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर"),tools:t("Tools","टूल्स"),
-    split:t("Split a bill","बिल बाँटें"),savings:t("Savings history","बचत का इतिहास"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
+    split:t("Split a bill","बिल बाँटें"),savings:t("Savings history","बचत का इतिहास"),goals:t("Savings goals","बचत के लक्ष्य"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
   return <div className="workspace-shell" data-page={tab}>
     <aside className="workspace-sidebar">
     <header className="workspace-header">
@@ -337,15 +352,17 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     {error&&<div className="error" role="alert">{error}<button aria-label="Dismiss message" onClick={()=>setError("")}>×</button></div>}
     {tab==="dashboard"&&<Home data={{...data,overview}} t={t} hi={hi} hasBudget={hasBudget} busy={busy} openBudget={openBudget} openAssistant={openAssistant} openBriefing={openBriefing} openIntake={()=>launchTool("intake")} openLog={openLog} onExpense={openExpense} onCategory={openCategory} onIncome={openIncome} onBills={openBills} proposals={proposals} onReview={proposal=>setPanel({kind:"review",proposal})} onDismiss={dismissProposal} startPersonal={sample?()=>switchView(false):null}/>}
     {tab==="activity"&&<Activity data={{...data,overview}} t={t} hi={hi} openLog={openLog} onExpense={openExpense} onIncome={openIncome} openAssistant={openAssistant}/>}
-    {tab==="budgets"&&<Budgets summary={data.summary} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} onCategory={openCategory} openAssistant={openAssistant}/>}
+    {tab==="budgets"&&<Budgets summary={data.summary} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} openGoals={()=>launchTool("goals")} onCategory={openCategory} openAssistant={openAssistant}/>}
     {panel&&!budget&&<WorkspacePanel title={panelTitle} view={panel.kind} close={closePanel} t={t}>
       {panel.kind==="tools"&&<ToolsLauncher items={tools} openPanel={launchTool} t={t}/>}
       {panel.kind==="buy-smart"&&<BuySmart initialLink={panel.link} t={t} mode={mode} openAccess={()=>{closePanel();openAccess();}}/>}
       {panel.kind==="intake"&&<UniversalInput t={t} mode={mode} onRoute={routeIntake} openAccess={()=>{closePanel();openAccess();}}/>}
       {panel.kind==="split"&&<Split initialDraft={panel.draft} key={panel.id||"split"} entries={data.state.entries} initialExpense={panel.id} splits={data.splits||[]} updateSplits={updateSplits} mode={mode} locale={hi?"hi-IN":"en-IN"} t={t}/>}
       {panel.kind==="xray"&&<Xray initialDraft={panel.draft} openAccess={()=>{closePanel();openAccess();}} key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} saveHistory={sample ? null : entry=>updateSavingsHistory(records=>recordSavingsCase(records,entry))} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
-      {panel.kind==="savings"&&<SavingsHistory records={data.savingsHistory||[]} t={t}
+      {panel.kind==="savings"&&<SavingsHistory records={data.savingsHistory||[]} t={t} openGoals={()=>launchTool("goals")}
         remove={id=>updateSavingsHistory(records=>records.filter(row=>row.id!==id))}/>}
+      {panel.kind==="goals"&&<SavingsGoals state={data.savingsGoals} records={data.savingsHistory||[]} update={updateSavingsGoals}
+        openHistory={()=>launchTool("savings")} t={t}/>}
       {panel.kind==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={data.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}
         openBudget={()=>{closePanel();openBudget();}} onPersonality={next=>preference(hi,next)} onAction={assistantAction} mode={mode} openAccess={()=>{closePanel();openAccess();}} t={t}
         recordProposal={proposal=>updateProposals(items=>[proposal,...items])} resolveProposal={resolveProposal}/>}

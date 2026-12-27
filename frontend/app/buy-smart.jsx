@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import Voice from "./voice";
 import { api, decimal, money } from "./ui";
-import { compareOffers, priceInPaise, purchaseLink } from "./buy-smart-state.mjs";
+import { compareOffers, purchaseLink } from "./buy-smart-state.mjs";
+import { priceInPaise } from "./money-state.mjs";
 
 const blankOffer = {
   seller: "", kind: "online", url: "", model: "", variant: "", condition: "",

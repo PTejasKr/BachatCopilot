@@ -9,7 +9,7 @@ function signed(paise) {
   return (paise < 0 ? "−" : "+") + money(Math.abs(paise));
 }
 
-export default function SavingsHistory({ records, remove, t }) {
+export default function SavingsHistory({ records, remove, openGoals, t }) {
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState(null);
   const totals = savingsSummary(records);
@@ -32,6 +32,7 @@ export default function SavingsHistory({ records, remove, t }) {
   return <section className="panel">
     <p>{t("Saved comparisons with matched payment evidence. This history is stored in this browser.",
       "भुगतान प्रमाण से जुड़ी सहेजी गई तुलनाएँ। यह इतिहास इसी ब्राउज़र में सहेजा जाता है।")}</p>
+    <div className="actions"><button type="button" onClick={openGoals}>{t("Open savings goals", "बचत के लक्ष्य खोलें")}</button></div>
     <dl>
       <div><dt>{t("Documented reductions", "दर्ज कटौतियाँ")}</dt><dd>{money(totals.reductions)}</dd></div>
       <div><dt>{t("Documented increases", "दर्ज बढ़ोतरी")}</dt><dd>{money(totals.increases)}</dd></div>
@@ -55,6 +56,7 @@ export default function SavingsHistory({ records, remove, t }) {
       </li>)}</ul>}
       {!!row.adjustment_delta_paise && <p>{t("Net tax, fee and discount changes", "कर, शुल्क और छूट का कुल अंतर")} · {signed(row.adjustment_delta_paise)}</p>}
       {removing === row.id ? <div>
+        <p>{t("If this comparison contributed to a goal, its contribution will be removed.", "अगर तुलना किसी लक्ष्य में जुड़ी है, तो उसका योगदान हट जाएगा।")}</p>
         <button type="button" onClick={() => removeEntry(row.id)}>{t("Remove this entry", "यह रिकॉर्ड हटाएँ")}</button>
         <button type="button" onClick={() => setRemoving(null)}>{t("Cancel", "रद्द करें")}</button>
       </div> : <button type="button" onClick={() => setRemoving(row.id)}>{t("Remove from history", "इतिहास से हटाएँ")}</button>}

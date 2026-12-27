@@ -139,9 +139,9 @@ export function Activity({data,hi,t,openLog,onExpense,onIncome,openAssistant}) {
   </>;
 }
 
-export function Budgets({summary,hi,t,hasBudget,openBudget,onCategory,openAssistant}) {
+export function Budgets({summary,hi,t,hasBudget,openBudget,openGoals,onCategory,openAssistant}) {
   return <>
-    <div className="workspace-heading"><h1>{t("Budgets","बजट")}</h1><div className="heading-actions"><AssistantLauncher t={t} open={openAssistant}/><button className="primary" onClick={openBudget}>{hasBudget ? t("Edit budget","बजट बदलें") : t("Set monthly budget","मासिक बजट तय करें")}</button></div></div>
+    <div className="workspace-heading"><h1>{t("Budgets","बजट")}</h1><div className="heading-actions"><button type="button" onClick={openGoals}><Icon name="leaf" size={16}/>{t("Savings goals","बचत के लक्ष्य")}</button><AssistantLauncher t={t} open={openAssistant}/><button className="primary" onClick={openBudget}>{hasBudget ? t("Edit budget","बजट बदलें") : t("Set monthly budget","मासिक बजट तय करें")}</button></div></div>
     {hasBudget ? <section className="card budget-screen">
       <h2>{t("Monthly budget","मासिक बजट")}</h2><p className="home-amount">{money(summary.budget)}</p><p>{money(summary.spent)} {t("spent this month","इस महीने खर्च")}</p>
       <CategoryRows rows={summary.categories} hi={hi} t={t} onCategory={onCategory}/>
