@@ -129,7 +129,7 @@ def limit_auth(request, name, registering=False):
     with database() as db:
         begin_write(db)
         db.execute("DELETE FROM auth_attempts WHERE period<?",(period,))
-        db.execute("INSERT INTO auth_attempts VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1",(key,period))
+        db.execute("INSERT INTO auth_attempts VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET count=auth_attempts.count+1",(key,period))
         count=db.execute("SELECT count FROM auth_attempts WHERE bucket=?",(key,)).fetchone()["count"]
     if count>30:
         raise HTTPException(429,"Too many attempts. Try again later.")

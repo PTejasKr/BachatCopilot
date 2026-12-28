@@ -5,7 +5,12 @@ import "./account-entry.css";
 export async function accountRequest(path,body,method){
   const response=await fetch("/api/sharing/"+path,{method:method||(body===undefined?"GET":"POST"),cache:"no-store",credentials:"same-origin",
     ...(body!==undefined&&{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
-  const data=await response.json();
+  const data=await response.json().catch(()=>null);
+  if(!data){
+    const err=new Error("The account server couldn’t complete the request. Please try again.");
+    err.status=response.status;
+    throw err;
+  }
   if(!response.ok){const err=new Error(typeof data.detail==="string"?data.detail:"Please check the fields and try again.");err.status=response.status;throw err;}
   return data;
 }
