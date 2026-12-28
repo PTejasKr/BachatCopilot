@@ -11,6 +11,14 @@ The [Render Blueprint](../render.yaml) deploys the existing Next.js frontend and
 
 Use one service instance for this preview. In-progress scan and payment state is in memory and expires. Savings history stays in the current browser. A new deployment or service restart can end an outstanding scan, so finish comparison and export before restarting.
 
+## Enable hosted accounts
+
+Use the same Render workspace and region as the web service. Create a PostgreSQL database and set `BACHAT_DATABASE_URL` to its **internal database URL** in the web service’s environment, then deploy. The app creates its tables on first use. Open `/app?account=register` and verify registration, sign-in, and saving an entry. The demo and judge walkthrough are available independently of account storage.
+
+For the judging window, Render Free Postgres can pair with the existing free web service. It expires after 30 days. [Render Free plan limits](https://render.com/docs/free)
+
+For a SQLite deployment, set `BACHAT_SHARING_DB` to a database file on a persistent disk. Local developers can continue to use the existing SQLite file. Switching stores does not migrate existing records.
+
 ## Build locally with Docker
 
 ~~~powershell

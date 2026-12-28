@@ -37,7 +37,7 @@ export default function AppPage(){
           if(saved.accountId)sessionStorage.removeItem(store);
           setStage(intent==="register"?"register":"signin");
         }
-      }catch(e){if(active){setError(e.message);setStage("error");}}
+      }catch(e){if(active){setError(e.status===503?"Email accounts are temporarily unavailable. You can still explore the demo.":e.message);setStage("error");}}
     }
     initialize();
     function sync(e){if(e.key===changed) location.reload();}

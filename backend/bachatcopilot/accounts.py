@@ -7,7 +7,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, SecretStr
 
-from .sharing import account, database, limit_auth, password_hash, session
+from .sharing import account, begin_write, database, limit_auth, password_hash, session
 
 router = APIRouter(prefix="/api/sharing/account")
 
@@ -31,14 +31,14 @@ def register(body: Signup, request: Request, response: Response):
     limit_auth(request,email,registering=True)
     salt=secrets.token_bytes(16)
     digest=password_hash(body.password,salt)
-    with database() as db:
-        try:
-            uid=db.execute("INSERT INTO users(username,salt,digest) VALUES(?,?,?)",
-                           (name+" · "+secrets.token_hex(3),salt,digest)).lastrowid
+    try:
+        with database() as db:
+            uid=db.execute("INSERT INTO users(username,salt,digest) VALUES(?,?,?) RETURNING id",
+                           (name+" · "+secrets.token_hex(3),salt,digest)).fetchone()["id"]
             db.execute("INSERT INTO profiles(uid,email,name) VALUES(?,?,?)",(uid,email,name))
-        except sqlite3.IntegrityError:
-            raise HTTPException(409,"An account already uses this email address.")
-        session(db,uid,request,response)
+            session(db,uid,request,response)
+    except sqlite3.IntegrityError:
+        raise HTTPException(409,"An account already uses this email address.")
     return {"id":uid,"name":name,"email":email}
 
 @router.post("/login")
@@ -79,10 +79,10 @@ def write_workspace(uid:int,body:Snapshot,user=Depends(profile)):
     if len(payload.encode())>8*1024*1024:
         raise HTTPException(413,"This workspace exceeds the 8 MB storage limit.")
     with database() as db:
-        db.execute("BEGIN IMMEDIATE")
+        begin_write(db)
         row=db.execute("SELECT version FROM personal_workspaces WHERE uid=?",(uid,)).fetchone()
         if (row["version"] if row else 0)!=body.version:
             raise HTTPException(409,"This workspace changed on another device. Reopen it and retry.")
         version=body.version+1
-        db.execute("INSERT OR REPLACE INTO personal_workspaces VALUES(?,?,?)",(uid,version,payload))
+        db.execute("INSERT INTO personal_workspaces VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET version=excluded.version,data=excluded.data",(uid,version,payload))
     return {"version":version}
