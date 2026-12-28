@@ -4,11 +4,11 @@
 
 BachatCopilot helps Indian households see how much they have left to spend, check a quote before paying, and recover friends’ shares after a split. Start with a handwritten Activa service estimate. Bill Check shows the quoted charge beside its published price reference and drafts a counter-offer you can read or hear.
 
-[Watch the 15-second checkpoint demo](docs/demo/bachatcopilot-checkpoint-2.mp4) · [Try it locally](#run-locally) · [Sarvam integrations](#sarvam-integrations) · [Indian languages](#indian-languages) · [Teammate handoff](pre_collab.md)
+[Watch the 15-second checkpoint demo](docs/demo/bachatcopilot-checkpoint-2.mp4) · [Accounts and Settings](#accounts-and-settings) · [Try it locally](#run-locally) · [Sarvam integrations](#sarvam-integrations) · [Indian languages](#indian-languages) · [Teammate handoff](pre_collab.md)
 
 ![BachatCopilot Overview showing the amount available to spend, budget categories, and shortcuts for Bill Check and UPI Split](docs/demo/bachatcopilot-overview.webp)
 
-The 15-second video shows the Activa replay and how a ₹180 share goes from pending to settled. Instant Demo works on the public preview and locally without an API key or Sarvam credits. [Open the public preview](https://bachatcopilot-43vn.onrender.com/app), or see the [deployment guide](docs/DEPLOYMENT.md).
+The 15-second video shows the Activa replay and how a ₹180 share goes from pending to settled. Instant Demo works on the public preview and locally without an API key or Sarvam credits. [Open the public preview](https://bachatcopilot-43vn.onrender.com/app?demo=1), or see the [deployment guide](docs/DEPLOYMENT.md).
 
 ## Try it in 60 seconds
 
@@ -21,6 +21,22 @@ The 15-second video shows the Activa replay and how a ₹180 share goes from pen
 | **Instant Demo** | Sample budget and ledger, Activa replay, voice sample, UPI split calculations, local share tracking, and English or Hindi reminder templates. |
 | **Access Code** | Server-key live quote upload, voice transcription, Assistant, translation, and generated speech. For the reminder smoke run, split ₹2,469.12 between two people, track the other share, choose Hindi, then use **Translate with Sarvam** and **Listen**. |
 | **Bring Your Own Key (BYOK)** | Use your own Sarvam key for existing live scans, voice logging, Assistant, translations, and playback in the current browser session. |
+
+## Accounts and Settings
+
+Open **Demo** for the sample workspace, or create an account with your name, email, and password. Email sign-in restores your private ledger on another device using the same BachatCopilot host. The demo and device-only workspaces use separate storage. Email verification and password recovery are pending mail delivery setup.
+
+During onboarding, choose a Sarvam API key, an invitation access code, or **Set up later**. Live requests made with an access code use the host’s Sarvam credits. BYOK requests use your own credits. Keys and codes stay in the current browser tab. Change your choice under **Settings → AI and privacy**.
+
+| Settings section | What you can do |
+| --- | --- |
+| **General** | See your workspace identity, switch language, or open Sharing. |
+| **Automation** | Open recurring payments, the review queue, categories, and merchants. |
+| **AI and privacy** | Configure Sarvam and see what live features send for processing. |
+| **Your data** | Import a CSV with row-by-row review, export all income and expenses as CSV, or download a JSON copy of this workspace, including saved attachments. |
+| **Help and about** | Open keyboard shortcuts, voice entry, and project documentation. |
+
+Settings sections have shareable URLs, including [Your data](http://localhost:3000/app#settings?section=data) on the local server.
 
 ## Live Bill Check walkthrough
 
@@ -100,9 +116,9 @@ flowchart LR
 
 ## Privacy and scope
 
-- The ledger, savings, budget preferences, and tracked shares are saved in the browser. FastAPI receives the fields needed for calculations. Sample and personal workspaces use separate storage.
+- Signed-in workspaces save their private ledger and records under the authenticated account. Demo and device-only workspaces store those records in the browser. FastAPI receives the fields needed for calculations.
 - Live Sarvam requests follow explicit actions. The Access Code selects the server’s key. BYOK forwards the user’s key for the browser session. The app has no bank login. UPI and WhatsApp handoffs let the user approve payments or send messages in those apps.
-- The live pipeline reviews INR estimates and invoices. Catalog pricing is available for supported reference matches. Matched payment evidence is based on the uploaded or pasted evidence, and savings history is stored in the current browser. Settling a share remains a manual tracker action.
+- The live pipeline reviews INR estimates and invoices. Catalog pricing is available for supported reference matches. Matched payment evidence is based on the uploaded or pasted evidence. Settling a share remains a manual tracker action.
 - In Instant Demo the app uses local calculations, synthetic fixtures, or a recorded replay. Text stays available when a live translation or speech request fails.
 
 ## Run locally
@@ -122,7 +138,7 @@ npm ci
 npm run dev
 ~~~
 
-Open [localhost:3000](http://localhost:3000) and choose **Explore workspace**. The frontend forwards API calls to FastAPI on port 8000 by default. For Access Code testing, set SARVAM_API_KEY and APP_ACCESS_CODE in the backend process environment before starting it. [Environment template](.env.example)
+Open [the demo](http://localhost:3000/app?demo=1) or [email sign-in](http://localhost:3000/app?account=signin). The frontend forwards API calls to FastAPI on port 8000 by default. For Access Code testing, set `SARVAM_API_KEY` and `APP_ACCESS_CODE` in the backend process environment before starting it. [Environment template](.env.example)
 
 ### Verification
 
@@ -143,7 +159,7 @@ Try the [interactive judge walkthrough](https://bachatcopilot-43vn.onrender.com/
 
 ### Shared groups on multiple devices
 
-Open Sharing on the same BachatCopilot host on both devices. Each person creates a sharing account. The owner creates a group and gives the other person its invite code. Group members can read group history, including bills posted before they joined. A new bill splits among the selected members at review time. A payer or debtor can record or undo their settlement. An active group refreshes approximately every 3.5 seconds and on window focus.
+Open Sharing on the same BachatCopilot host on both devices. Each person signs in and opens Sharing. The owner creates a group and gives the other person its invite code. Group members can read group history, including bills posted before they joined. A new bill splits among the selected members at review time. A payer or debtor can record or undo their settlement. An active group refreshes approximately every 3.5 seconds and on window focus.
 
 Email accounts save their private workspace, including Activity, notes and saved attachments, under the authenticated account. Sharing publishes only explicitly shared bills to group members. The demo and earlier device-only workspace remain separate. Existing device data is never silently assigned to a newly registered email. Sarvam keys and access codes stay in the current browser tab. Email ownership verification and email-based recovery are pending a mail delivery integration.
 
