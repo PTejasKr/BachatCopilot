@@ -55,6 +55,7 @@ export default function AccessGate({app = false, children}) {
   return <>{(!app || mode) && children({mode, start:()=>{setChoice(mode || "demo");setOpen(true);}})}
     {open && <dialog className="access-modal" ref={dialog} aria-labelledby="access-title" onCancel={e=>{e.preventDefault();close();}}>
       <div className="section-title"><h2 id="access-title">Get started</h2><button type="button" aria-label="Close" disabled={busy} onClick={close}>×</button></div>
+      <div className="actions"><a href="/app?account=signin">Sign in with email</a><a href="/app?account=register">Create account</a></div>
       <form onSubmit={submit}><fieldset disabled={busy}>
         {[
           ["demo","Instant demo","Free · Explore the sample ledger and bill replay."],

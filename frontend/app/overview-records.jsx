@@ -18,7 +18,7 @@ export default function OverviewRecords({kind,records,initialId,save,t,locale}) 
     setBusy(true);setError("");
     try {
       const {merchant,amount_paise}=await api("ledger/entry",{merchant:fields.get("name"),amount:fields.get("amount"),category:income?"Transfers":"Bills"});
-      const row={id:edited?.id||crypto.randomUUID(),name:merchant,amount_paise,date:fields.get("date"),...(edited?.paid?{paid:true}:{})};
+      const row={...edited,id:edited?.id||crypto.randomUUID(),name:merchant,amount_paise,date:fields.get("date"),...(!income&&{kind:fields.get("kind")})};
       await save(current=>edited?current.map(item=>item.id===edited.id?row:item):[row,...current]);
       setEditId(null);
       form.reset();
@@ -28,7 +28,7 @@ export default function OverviewRecords({kind,records,initialId,save,t,locale}) 
 
   async function toggleBill(row) {
     setBusy(true);setError("");
-    try {await save(current=>current.map(item=>item.id===row.id?{...item,paid:!item.paid}:item));}
+    try {await save(current=>current.map(item=>item.id===row.id&&!item.resolution?{...item,paid:!item.paid}:item));}
     catch(err) {setError(err.message);}
     finally {setBusy(false);}
   }
@@ -38,6 +38,7 @@ export default function OverviewRecords({kind,records,initialId,save,t,locale}) 
       <fieldset disabled={busy}>
         <legend>{edited?t("Edit record","रिकॉर्ड बदलें"):income?t("Log income","आय जोड़ें"):t("Add a bill","बिल जोड़ें")}</legend>
         <label>{income?t("Source","आय का स्रोत"):t("Bill name","बिल का नाम")}<input name="name" required maxLength={100} defaultValue={edited?.name} placeholder={income?t("e.g. Salary","जैसे वेतन"):t("e.g. Electricity","जैसे बिजली")}/></label>
+        {!income&&<label>{t("Type","प्रकार")}<select name="kind" defaultValue={edited?.kind||"bill"}><option value="bill">{t("Bill","बिल")}</option><option value="trial">{t("Free trial","मुफ़्त ट्रायल")}</option></select></label>}
         <div className="pair">
           <label>{t("Amount (₹)","राशि (₹)")}<input name="amount" required type="number" min=".01" step=".01" defaultValue={edited?decimal(edited.amount_paise):undefined}/></label>
           <label>{income?t("Received on","मिलने की तारीख"):t("Due date","देय तारीख")}<input name="date" required type="date" max={income?localDay():undefined} defaultValue={edited?.date||localDay()}/></label>
@@ -53,7 +54,7 @@ export default function OverviewRecords({kind,records,initialId,save,t,locale}) 
       <div><strong>{row.name}</strong><small>{new Date(`${row.date}T12:00:00`).toLocaleDateString(locale,{dateStyle:"medium"})}{row.paid&&` · ${t("Paid","चुकाया गया")}`}</small></div>
       <b>{money(row.amount_paise)}</b>
       <button disabled={busy} onClick={()=>{setError("");setEditId(row.id);}}>{t("Edit","बदलें")}</button>
-      {!income&&<button disabled={busy} onClick={()=>toggleBill(row)}>{row.paid?t("Mark unpaid","अवैतनिक करें"):t("Mark paid","भुगतान दर्ज करें")}</button>}
+      {!income&&!row.resolution&&<button disabled={busy} onClick={()=>toggleBill(row)}>{row.paid?t("Mark unpaid","अवैतनिक करें"):t("Mark paid","भुगतान दर्ज करें")}</button>}
     </li>)}</ul>}
   </div>;
 }

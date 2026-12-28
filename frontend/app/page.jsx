@@ -43,7 +43,7 @@ const voices = {
   Bestie: `Lunch is logged. You’ve still got ${foodLeft} left for Food this month.`,
   Roast: `Lunch got its ${money(lunch)}. Your Food budget still has ${foodLeft} to defend.`
 };
-const demo = () => enter("demo");
+const demo = () => location.assign("/app?demo=1");
 function openBillReplay() {
   if (access().mode) location.assign("/app#xray-replay");
   else enter("demo","","xray-replay");
@@ -276,7 +276,7 @@ export default function Landing() {
           <div><dt>Access Code</dt><dd>Use an invitation for live Sarvam features.</dd></div>
           <div><dt>Bring Your Own Key</dt><dd>Use your Sarvam credits for this browser session.</dd></div>
         </dl>
-        <div className="landing-actions"><button className="landing-primary" type="button" onClick={start}>Get started <Icon name="arrow" size={17}/></button><button type="button" onClick={demo}>Try instant demo</button></div>
+        <div className="landing-actions"><button className="landing-primary" type="button" onClick={()=>location.assign("/app?account=signin")}>Sign in <Icon name="arrow" size={17}/></button><button type="button" onClick={demo}>Try instant demo</button></div>
       </section>
     </main>
     <footer className="landing-footer"><Brand/><nav aria-label="Footer navigation">{[...sections,["privacy","Privacy"],["access","Access"]].map(([id,label])=><a key={id} href={"#"+id}>{label}</a>)}</nav><a href="#top">Back to top ↑</a></footer>

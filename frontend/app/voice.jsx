@@ -3,7 +3,7 @@ import {access,request} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Icon} from "./ui";
 
-export default function Voice({purpose,onResult,t,disabled,mode,openAccess,canRecord=true}){
+export default function Voice({purpose,onResult,t,disabled,mode,openAccess,canRecord=true,batch=false,language="auto"}){
   const recording=useRef(null);
   const alive=useRef(false);
   const busy=useRef(false);
@@ -26,6 +26,8 @@ export default function Voice({purpose,onResult,t,disabled,mode,openAccess,canRe
     try{
       const body=new FormData();
       body.set("purpose",purpose);
+      if(batch) body.set("batch","true");
+      if(language!=="auto") body.set("language",language);
       if(sample) body.set("sample","true");
       else body.set("file",file,"voice."+format);
       const response=await request("/api/ledger/voice-log",{method:"POST",body});

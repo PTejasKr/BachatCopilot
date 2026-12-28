@@ -139,3 +139,12 @@ npm run build
 [Access and replay tests](backend/tests/test_access.py) · [Sarvam pipeline tests](backend/tests/test_sarvam_pipeline.py) · [Reminder placeholder tests](backend/tests/test_reminder_guard.py) · [Share tracker tests](frontend/app/share-state.test.mjs)
 
 Try the [interactive judge walkthrough](https://bachatcopilot-43vn.onrender.com/judge) with three synthetic bill cases, payment matching, duplicate-safe history, savings goals and redacted evidence PDFs. No API key or account is required. Prepared fixture data is clearly labelled and no live Sarvam calls are made in this walkthrough.
+
+
+### Shared groups on multiple devices
+
+Open Sharing on the same BachatCopilot host on both devices. Each person creates a sharing account. The owner creates a group and gives the other person its invite code. Group members can read group history, including bills posted before they joined. A new bill splits among the selected members at review time. A payer or debtor can record or undo their settlement. An active group refreshes approximately every 3.5 seconds and on window focus.
+
+Email accounts save their private workspace, including Activity, notes and saved attachments, under the authenticated account. Sharing publishes only explicitly shared bills to group members. The demo and earlier device-only workspace remain separate. Existing device data is never silently assigned to a newly registered email. Sarvam keys and access codes stay in the current browser tab. Email ownership verification and email-based recovery are pending a mail delivery integration.
+
+The API stores accounts, memberships, shared bills and settlement state in SQLite. Set `BACHAT_SHARING_DB` to a file on a writable persistent volume for a single API instance. Local development defaults to `~/.bachatcopilot/sharing.sqlite3`. Back up the database as account and group records must survive restarts. The Render configuration requires an explicit database path on persistent storage before Sharing can serve requests. Serve the frontend and API through the same HTTPS origin on both devices. A loopback preview is accessible only from its host.

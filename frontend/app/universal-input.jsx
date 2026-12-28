@@ -4,14 +4,15 @@ import { useState } from "react";
 import Voice from "./voice";
 import { inspectInput } from "./universal-input-state.mjs";
 
-const fileTypes = ["application/pdf", "image/jpeg", "image/png"];
+const fileTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 
-export default function UniversalInput({ t, mode, openAccess, onRoute }) {
+export default function UniversalInput({ t, mode, openAccess, onRoute, initialMode }) {
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
   const [consent, setConsent] = useState(false);
   const [review, setReview] = useState(null);
   const [error, setError] = useState("");
+  const [preparing, setPreparing] = useState(false);
   const labels = {
     expense: t("Log an expense", "खर्च दर्ज करें"),
     sms: t("Review as an expense", "खर्च की तरह जाँचें"),
@@ -26,17 +27,32 @@ export default function UniversalInput({ t, mode, openAccess, onRoute }) {
     budget: t("Ask what I can afford", "पूछें कितना खर्च कर सकता हूँ"),
   };
 
-  function pickFile(event) {
-    const selected = event.target.files[0] || null;
+  async function pickFile(selected) {
     setReview(null);
+    setFile(null);
     if (selected && (!fileTypes.includes(selected.type) || !selected.size || selected.size > 5 * 1024 * 1024)) {
       setFile(null);
-      event.target.value = "";
-      setError(t("Choose a PDF, PNG, or JPEG up to 5 MB.", "5 MB तक का PDF, PNG या JPEG चुनें।"));
+      setError(t("Choose a PDF, PNG, JPEG or WebP up to 5 MB.", "5 MB तक का PDF, PNG, JPEG या WebP चुनें।"));
       return;
     }
     setError("");
-    setFile(selected);
+    if(selected?.type!=="image/webp") {setFile(selected);return;}
+    setPreparing(true);
+    try {
+      const bitmap=await createImageBitmap(selected);
+      try {
+        const scale=Math.min(1,2200/Math.max(bitmap.width,bitmap.height));
+        const canvas=document.createElement("canvas");
+        canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+        canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.92));
+        if(!blob?.size||blob.size>5*1024*1024) throw new Error();
+        setFile(new File([blob],selected.name.replace(/\.webp$/i,"")+".jpg",{type:"image/jpeg"}));
+      } finally {bitmap.close();}
+    } catch {
+      setError(t("This WebP couldn’t be prepared. Choose a JPEG or PNG.","यह WebP तैयार नहीं हुआ। JPEG या PNG चुनें।"));
+    } finally {setPreparing(false);}
   }
 
   function inspect(event) {
@@ -64,22 +80,29 @@ export default function UniversalInput({ t, mode, openAccess, onRoute }) {
 
   return <section className="panel">
     <form onSubmit={inspect}>
-      <label>{t("Type or paste a request", "लिखें या पेस्ट करें")}
+      {initialMode!=="file"&&<label>{t("Type or paste a request", "लिखें या पेस्ट करें")}
         <textarea rows={4} maxLength={4000} value={text} disabled={Boolean(file)}
           placeholder={t("Split ₹2,400 between 3 people", "₹2,400 को 3 लोगों में बाँटें")}
           onChange={event => { setText(event.target.value); clearReview(); }} />
+      </label>}
+      <label className={initialMode==="file"?"receipt-drop":undefined}
+        onDragOver={event=>event.preventDefault()}
+        onDrop={event=>{event.preventDefault();if(!preparing)pickFile(event.dataTransfer.files[0]);}}
+        onPaste={event=>{const selected=event.clipboardData.files[0];if(selected&&!preparing){event.preventDefault();pickFile(selected);}}}>
+        {initialMode==="file"?t("Choose a receipt, bill or payment screenshot","रसीद, बिल या भुगतान की तस्वीर चुनें"):t("Or choose a redacted bill or payment image", "या निजी जानकारी हटाकर बिल या भुगतान की तस्वीर चुनें")}
+        <input type="file" accept={fileTypes.join(",")} disabled={preparing} onChange={event=>{const selected=event.target.files[0];event.target.value="";pickFile(selected);}} />
+        {initialMode==="file"&&<small>{t("Choose a file, drop it here or paste a screenshot. Up to 5 MB.","फ़ाइल चुनें, यहाँ छोड़ें या स्क्रीनशॉट पेस्ट करें। अधिकतम 5 MB।")}</small>}
       </label>
-      <label>{t("Or choose a redacted bill or payment image", "या निजी जानकारी हटाकर बिल या भुगतान की तस्वीर चुनें")}
-        <input type="file" accept={fileTypes.join(",")} onChange={pickFile} />
-      </label>
-      <div className="actions"><button className="primary" disabled={!file && !text.trim()}>
+      {file&&<p role="status">{file.name}</p>}
+      {preparing&&<p role="status">{t("Preparing image…","तस्वीर तैयार हो रही है…")}</p>}
+      <div className="actions"><button className="primary" disabled={preparing||(!file && !text.trim())}>
         {t("Review input", "इनपुट जाँचें")}
       </button></div>
     </form>
     {mode === "demo" && <p><button type="button" onClick={openAccess}>
       {t("Enable live bill and screenshot scans", "बिल और स्क्रीनशॉट की लाइव स्कैनिंग चालू करें")}
     </button></p>}
-    {!file && <details>
+    {!file && initialMode!=="file" && <details>
       <summary>{t("Use your voice", "आवाज़ का उपयोग करें")}</summary>
       {mode !== "demo" && <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
         {t("Send my recording to Sarvam for transcription", "ट्रांसक्रिप्शन के लिए मेरी रिकॉर्डिंग Sarvam को भेजें")}

@@ -1,0 +1,80 @@
+.activity-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(220px,.43fr); align-items: start; gap: 16px; }
+.activity-ledger .workspace-heading p { margin-top: 4px; }
+.activity-ledger .workspace-heading button { min-height: 44px; }
+.activity-ledger .activity-screen { padding: 0; min-width: 0; border-radius: 16px; }
+.activity-controls, .activity-list-title, .activity-filter-total, .activity-empty { padding-inline: clamp(12px,2vw,20px); }
+.activity-controls { padding-block: 16px 12px; border-bottom: 1px solid var(--line); }
+.activity-controls label { display: grid; gap: 4px; color: var(--muted); font-size: .77rem; font-weight: 650; margin: 0; }
+.activity-search > span:last-child { display: flex; align-items: center; gap: 6px; position: relative; }
+.activity-search svg { position: absolute; inset-inline-start: 12px; pointer-events: none; }
+.activity-search input { padding-inline-start: 38px; }
+.activity-controls :is(input,select) { width: 100%; min-width: 0; font-size: .85rem; min-height: 44px; }
+.activity-filters { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-block: 12px; }
+.activity-controls .activity-filter-toggle { display: none; }
+.activity-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.activity-actions button { min-height: 44px; font-size: .8rem; }
+.activity-list-title { min-height: 49px; padding-block: 7px; }
+.activity-day h3 { padding: 7px clamp(12px,2vw,20px); background: var(--field); color: var(--muted); font-size: .75rem; letter-spacing: .02em; }
+.activity-day .expense-row { min-height: 53px; padding: 8px clamp(12px,2vw,20px); gap: 10px; }
+.activity-day .expense-row > span:nth-child(2) { min-width: 0; flex: 1; }
+.activity-day .expense-row :is(strong,small) { overflow-wrap: anywhere; }
+.activity-day .expense-row b { flex: none; }
+.activity-select-row { display: flex; align-items: center; border-top: 1px solid var(--line); min-width: 0; }
+.activity-select-row input[type="checkbox"] { width: 24px; height: 24px; flex: none; margin: 0 0 0 14px; accent-color: var(--accent); }
+.activity-select-row .expense-row { border-top: 0; min-width: 0; }
+.activity-more { margin: 12px; min-height: 44px; }
+.activity-empty { padding-block: 10px 18px; }
+.activity-aside { display: grid; gap: 12px; min-width: 0; }
+.activity-aside .card { border-radius: 16px; }
+.activity-aside :is(h2,p) { margin-bottom: 8px; }
+.activity-totals dl, .activity-breakdown ul { margin: 0; padding: 0; }
+.activity-totals dl > div, .activity-breakdown li { border-top: 1px solid var(--line); padding: 9px 0; display: flex; align-items: baseline; gap: 8px; font-size: .83rem; }
+.activity-totals dt { color: var(--muted); }
+.activity-totals dd, .activity-breakdown li strong { margin-inline-start: auto; text-align: end; }
+.activity-totals dl > div:last-child { font-weight: 700; }
+.activity-breakdown li span { overflow-wrap: anywhere; }
+
+.capture-choices { display: grid; gap: 7px; }
+.capture-choices > p { margin-bottom: 4px; }
+.capture-choices button { display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 10px; min-height: 54px; text-align: start; padding: 7px 9px; }
+.capture-choices button > span:nth-child(2) { flex: 1; min-width: 0; }
+.capture-choices button :is(strong,small) { display: block; overflow-wrap: anywhere; }
+.capture-choices button small { color: var(--muted); margin-top: 2px; }
+.capture-choice-icon { display: grid; place-items: center; flex: none; width: 31px; height: 31px; border-radius: 8px; color: var(--accent); background: var(--selected); }
+.capture-choices button > svg { flex: none; color: var(--muted); }
+.workspace-shell .phase-capture {
+  width: min(550px,calc(100% - 28px));
+  height: fit-content;
+  max-height: calc(100dvh - 26px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+.phase-capture-heading { padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.phase-capture-heading h2 { font-size: 1.14rem; }
+.phase-capture-heading button { min-height: 44px; min-width: 44px; }
+.phase-capture-body { margin: 0; padding: 14px 18px 18px; }
+.phase-capture-body fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.phase-capture-body :is(input,select,textarea,button) { min-height: 44px; }
+.phase-capture-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 9px; padding: 11px 18px 0; margin: 0; font-size: .76rem; color: var(--muted); }
+.phase-capture-steps li { padding: 4px 8px; border-radius: 6px; }
+.phase-capture-steps [aria-current] { background: var(--selected); color: var(--accent); font-weight: 700; }
+.phase-source { margin: 0 0 12px; padding: 10px 12px; background: var(--field); border-inline-start: 3px solid var(--accent); border-radius: 7px; overflow-wrap: anywhere; }
+.phase-source h3 { font-size: .78rem; color: var(--accent); }
+.phase-source p { color: var(--text); white-space: pre-wrap; margin-block: 4px; }
+.phase-capture-options { display: flex; gap: 7px; flex-wrap: wrap; padding-top: 7px; }
+.phase-capture-actions { padding-top: 9px; border-top: 1px solid var(--line); }
+@media (max-width: 1040px) {
+  .activity-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 820px) {
+  .activity-layout { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .activity-controls .activity-filter-toggle { display: inline-flex; min-height: 44px; margin-block: 8px; }
+  .activity-filters[data-expanded="false"] { display: none; }
+  .activity-day .expense-row { padding-inline: 10px; }
+  .workspace-shell .phase-capture { width: min(100%,550px); max-height: 94dvh; margin: auto auto 0; border-radius: 17px 17px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+}

@@ -2,6 +2,9 @@
 import {request} from "./session";
 
 const paths = {
+  search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></>,
+  inbox: <><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l2 3h4l2-3h5"/></>,
+  chart: <><path d="M4 4v16h16M8 15l4-5 4 2 4-6"/></>,
   dashboard: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
   scan: <><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M2 12h20"/><path d="M8 8h8m-8 8h8"/></>,
   split: <path d="M12 21v-6c0-5-7-4-7-10m-3 3 3-4 4 3m3 8c0-5 7-4 7-10m-4 2 4-3 3 4"/>,

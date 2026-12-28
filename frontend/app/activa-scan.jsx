@@ -20,7 +20,7 @@ async function read(response) {
   return data;
 }
 
-export default function ActivaScan({ honda, onStart, showResult, record, saveHistory, locale, target, t, children, initialReplay, original, openAccess, initialFile, quoteText, stagedPayment, paidInvoice }) {
+export default function ActivaScan({ honda, onStart, showResult, record, saveHistory, locale, target, t, children, initialReplay, original, openAccess, initialFile, quoteText, stagedPayment, paidInvoice, onReviewedReceipt }) {
   const submitting = useRef(false);
   const counterOffer = useRef(null);
   function showCounterOffer() {
@@ -155,6 +155,12 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
   const speech = scan?.scripts?.[language]?.[tone];
   const replayAudio = scan?.mode === "live_replay" && language === "en-IN" && tone === "polite";
   const ready = showResult && scan?.status === "ready" && !editing;
+  function preparePurchase() {
+    const doc=scan.document;
+    onReviewedReceipt({merchant:doc.merchant||"",amount:(doc.printed_total_paise/100).toFixed(2),
+      date:doc.document_date||undefined,category:"Shopping",
+      receipt:{lines:doc.lines,adjustments:doc.adjustments||[],total_paise:doc.printed_total_paise}});
+  }
   const visualXray = showResult && (ready || scan?.status === "review") && !scan.document.incomplete
     ? <VisualBillXray key={scan.scan_id + "/" + scan.revision} scan={scan}
       translate={scan.mode === "live"} target={target} t={t}
@@ -163,6 +169,8 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
   return (
     <div className={ready && !original ? "bento-grid live-workspace" : "live-workspace"}>
       <section className="panel live-panel">
+        {ready&&paidInvoice&&onReviewedReceipt&&scan.document.printed_total_paise>0&&
+          <button type="button" onClick={preparePurchase}>{t("Review as a purchase entry","खरीद की एंट्री जाँचें")}</button>}
         <h2>{original ? t("Upload the revised invoice", "संशोधित बिल अपलोड करें") : (paidInvoice ? t("Review a paid invoice", "भुगतान किया गया बिल जाँचें") : t("Upload a quote","अनुमान अपलोड करें"))}</h2>
         <p>{t("Use a photo or PDF of an INR estimate or invoice.","रुपये में बने अनुमान या बिल की फ़ोटो या PDF चुनें।")}</p>
         {!original && quoteText && <p>{t("Your recap is ready to compare after you review the written bill.", "लिखित बिल जाँचने के बाद अपने सार की तुलना करें।")}</p>}

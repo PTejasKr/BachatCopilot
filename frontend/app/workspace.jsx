@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import Home,{Activity,Budgets} from "./dashboard";
+import Home,{Activity,Budgets,Insights,ReviewQueue} from "./dashboard";
 import BudgetSetup from "./budget-setup";
 import BudgetReview from "./budget-review";
 import Xray from "./xray";
@@ -13,9 +13,21 @@ import Assistant from "./assistant";
 import UniversalInput from "./universal-input";
 import BuySmart from "./buy-smart";
 import WorkspacePanel from "./workspace-panel";
+import CategoryManager from "./category-manager";
+import {accountRequest} from "./account-entry";
+import SharedLedger from "./shared-ledger";
+import SharingGroups from "./sharing-groups";
+import {initialCatalog} from "./workspace-catalog";
+import LedgerImport from "./ledger-import";
 import OverviewRecords from "./overview-records";
-import {initialOverview} from "./overview-data";
+import {addDays,initialOverview} from "./overview-data";
 import {Icon,api,categories,hiCategories,localDay,money} from "./ui";
+import "./workspace-phase.css";
+import "./activity-capture.css";
+import "./home-parity.css";
+import "./management.css";
+import {billTransition,personalSpending} from "./home-state.mjs";
+import {BillOccurrence,WorkspaceSettings,LedgerDirectory} from "./home-tools";
 import ToolsLauncher from "../components/ui/tools-launcher";
 
 const legacyKey="bachat.ledger.v1";
@@ -23,7 +35,14 @@ const personalKey="bachat.ledger.personal.v2";
 const demoKey="bachat.ledger.demo.v2";
 const demoViewKey="bachat.demo.personal.v1";
 const prefs="bachat.preferences.v1";
-const tabs=[["dashboard","Overview","अवलोकन","home"],["activity","Transactions","लेनदेन","adjust"],["budgets","Budgets","बजट","wallet"]];
+const tabs=[
+  ["dashboard","Home","होम","home"],["activity","Activity","लेनदेन","adjust"],
+  ["inbox","Inbox","इनबॉक्स","inbox"],["insights","Insights","विश्लेषण","chart"],
+  ["recurring","Recurring","नियमित भुगतान","calendar"],
+  ["sharing","Sharing","साझा खर्च","split"],["categories","Categories","श्रेणियाँ","dashboard"],
+  ["merchants","Merchants","व्यापारी","wallet"],["import","Import","आयात","plus"],["settings","Settings","सेटिंग्स","adjust"],
+  ["budgets","Bills & budgets","बिल और बजट","calendar"],["checks","Purchase checks","खरीद की जाँच","scan"],
+];
 const tools=[
   {id:"intake",icon:"plus",label:["Universal input","सभी तरह के इनपुट"],description:["Start with text, voice, a bill, or a payment screenshot","टेक्स्ट, आवाज़, बिल या भुगतान स्क्रीनशॉट से शुरू करें"]},
   {id:"buy-smart",icon:"wallet",label:["Buy Smart","स्मार्ट खरीद"],description:["Compare a product listing with other offers","प्रोडक्ट की कीमत दूसरे ऑफ़र से मिलाएँ"]},
@@ -35,12 +54,13 @@ const tools=[
   {id:"assistant",icon:"spark",label:["Voiced Assistant","आवाज़ वाला सहायक"],description:["Ask about your money or hear a briefing","अपने पैसों के बारे में पूछें या सार सुनें"]},
 ];
 const isTab = id => tabs.some(([key]) => key === id);
+const isCapturePage = id => ["voice","receipt"].includes(id);
 const isTool = id => tools.some(tool => tool.id === id);
-const isPanelRoute = id => ["briefing", "xray-replay", "tools"].includes(id) || isTool(id);
+const isPanelRoute = id => ["briefing", "xray-replay", "tools", "search", "add", "occurrence", "help"].includes(id) || isTool(id);
 
 function route(){
-  const id=location.hash.slice(1) || location.pathname.slice(1);
-  return isTab(id) || isPanelRoute(id) ? id : "dashboard";
+  const id=location.hash.slice(1).split("?")[0] || location.pathname.slice(1);
+  return isTab(id) || isCapturePage(id) || isPanelRoute(id) ? id : "dashboard";
 }
 function current(key){
   const raw=localStorage.getItem(key);
@@ -70,10 +90,10 @@ function summaryState(state,month,sample) {
   return {...state,budgets:{...state.budgets,[month]:limits}};
 }
 
-export default function Workspace({mode,openAccess}) {
+export default function Workspace({mode,openAccess,profile,logout}) {
   const [sample,setSample] = useState(null);
   const [startBudget,setStartBudget] = useState(false);
-  useEffect(() => setSample(mode === "demo" && sessionStorage.getItem(demoViewKey) !== "personal"), [mode]);
+  useEffect(() => setSample(!profile && mode === "demo" && sessionStorage.getItem(demoViewKey) !== "personal"), [mode,profile]);
   function switchView(nextSample) {
     sessionStorage.setItem(demoViewKey,nextSample ? "sample" : "personal");
     window.location.hash = "dashboard";
@@ -81,13 +101,25 @@ export default function Workspace({mode,openAccess}) {
     setSample(nextSample);
   }
   if (sample === null) return null;
-  return <LedgerWorkspace key={sample ? demoKey : personalKey} sample={sample} mode={mode} openAccess={openAccess} switchView={switchView} startBudget={startBudget}/>;
+  return <LedgerWorkspace profile={profile} logout={logout} key={profile?.id||(sample ? demoKey : personalKey)} sample={sample} mode={mode} openAccess={openAccess} switchView={switchView} startBudget={startBudget}/>;
 }
 
-function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
-  const key = sample ? demoKey : personalKey;
+function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,startBudget}) {
+  const key = profile ? "bachat.account."+profile.id : sample ? demoKey : personalKey;
+  const preferenceKey=profile?key+".preferences":prefs;
   const [data,setData]=useState(null);
+  async function withWorkspace(work){
+    return locked(key,async()=>{
+      if(!profile)return work(current(key)||data,next=>localStorage.setItem(key,JSON.stringify(next)));
+      const path="account/"+profile.id+"/workspace";
+      const snapshot=await accountRequest(path);
+      return work(snapshot.data,async next=>{await accountRequest(path,{version:snapshot.version,data:next},"PUT");});
+    });
+  }
+  const [compact,setCompact]=useState(false);
+  const [workspaceDay,setWorkspaceDay]=useState(localDay);
   const [tab,setTab]=useState("dashboard");
+  const [filter,setFilter]=useState(null);
   const [personality,setPersonality]=useState("CFO");
   const [hi,setHi]=useState(false);
   const [contentLanguage,setContentLanguage]=useState(null);
@@ -99,17 +131,18 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   const [retry,setRetry]=useState(0);
   const ledger=data?.state;
   const month=data?.summary.month;
-  const assistantSnapshot=useMemo(()=>ledger ? summaryState(ledger,month,sample) : null,[ledger,month,sample]);
+  const spending=useMemo(()=>data?personalSpending(data.state,data.summary,data.splits||[]):null,[data]);
+  const assistantSnapshot=useMemo(()=>spending ? summaryState(spending.state,month,sample) : null,[spending,month,sample]);
   const t=(en,hindi)=>hi?hindi:en;
   useEffect(()=>{
     let canceled=false;
     function navigate(event) {
       const next=route();
       if (isPanelRoute(next)) {
-        const previous = event?.oldURL ? new URL(event.oldURL).hash.slice(1) || "dashboard" : null;
+        const previous = event?.oldURL ? new URL(event.oldURL).hash.slice(1).split("?")[0] || "dashboard" : null;
         const origin = history.state?.workspaceTab;
-        if (isTab(origin)) setTab(origin);
-        else if (isTab(previous)) {
+        if (isTab(origin)||isCapturePage(origin)) setTab(origin);
+        else if (isTab(previous)||isCapturePage(previous)) {
           setTab(previous);
           history.replaceState({...history.state, workspaceTab: previous}, "");
         }
@@ -118,28 +151,35 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
         return;
       }
       setPanel(null);
+      const [,query]=location.hash.split("?");
+      const params=new URLSearchParams(query);
+      const linkedCategories=(params.get("category")||"").split("|").filter(name=>categories.includes(name));
+      const date=params.get("day");
+      const validDay=/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)?date:null;
+      const month=validDay?.slice(0,7)||params.get("month");
+      const merchant=params.get("merchant");
+      setFilter(next==="activity"&&(/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||merchant||params.get("catalog"))?{catalog:params.get("catalog"),categories:linkedCategories,month,day:validDay,merchant,expensesOnly:params.get("type")==="expense"}:null);
       setTab(next);
       if(event) window.scrollTo(0,0);
     }
     navigate();
     window.addEventListener("hashchange",navigate);
-    function sync(e){if(e.key===key&&e.newValue)setData(JSON.parse(e.newValue))}
+    function sync(e){if(!profile&&e.key===key&&e.newValue)setData(JSON.parse(e.newValue))}
     window.addEventListener("storage",sync);
     async function init(){
       try{
-        const pref=JSON.parse(localStorage.getItem(prefs)||"{}");
+        const pref=JSON.parse(localStorage.getItem(preferenceKey)||"{}");
         setHi(Boolean(pref.hi));setPersonality(pref.personality||"CFO");setContentLanguage(pref.contentLanguage||null);
-        await locked(key,async()=>{
+        await withWorkspace(async(existing,persist)=>{
           if (canceled) return;
-          const existing=current(key);
           const day=localDay();
           const month=day.slice(0,7);
-          const legacy=current(legacyKey)?.state;
+          const legacy=profile?null:current(legacyKey)?.state;
           const state=monthlyState(existing?.state || (sample ? (await api("ledger/seed?day="+day)).state : personalLedger(legacy)),month);
           const fresh={...existing,state,summary:await api("ledger/summary?day="+day,summaryState(state,month,sample)),setupDeferred:existing?.setupDeferred || false,
             overview:existing?.overview||initialOverview(sample,day)};
           if (!canceled) {
-            localStorage.setItem(key,JSON.stringify(fresh));
+            if(!profile||!existing)await persist(fresh);
             setData(fresh);
             if (isTab(route()) && !sample && (startBudget || !fresh.setupDeferred) && !state.budgets?.[month]) setBudget({onboarding:true});
           }
@@ -147,11 +187,34 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
       }catch(err){if(!canceled)setError(err.message)}finally{if(!canceled)setBusy(false)}
     }
     init();return ()=>{canceled=true;window.removeEventListener("hashchange",navigate);window.removeEventListener("storage",sync)};
-  },[key,sample,retry,startBudget]);
+  },[key,sample,retry,startBudget,workspaceDay]);
+  useEffect(()=>{
+    const checkDay=()=>setWorkspaceDay(localDay());
+    const timer=setInterval(checkDay,30000);
+    window.addEventListener("focus",checkDay);
+    return ()=>{clearInterval(timer);window.removeEventListener("focus",checkDay);};
+  },[]);
   useEffect(()=>{document.documentElement.lang=hi?"hi-IN":"en-IN"},[hi]);
+  useEffect(()=>{
+    function shortcut(event) {
+      if(event.defaultPrevented||event.repeat||document.querySelector("dialog[open]")) return;
+      if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey&&!event.target.closest?.("input,textarea,select,[contenteditable],button,a")) {
+        const action={v:"capture-voice",r:"capture-receipt",n:"capture-manual","/":"activity-search"}[event.key.toLowerCase()];
+        const control=action&&document.querySelector(`[data-shortcut="${action}"],input[name="${action}"]`);
+        if(control) {event.preventDefault();control.focus();if(control.tagName==="BUTTON") control.click();}
+      }
+      if ((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]")) {
+        const search=document.getElementById("workspace-search");
+        if(search) {event.preventDefault();search.focus();search.click();}
+      }
+    }
+    window.addEventListener("keydown",shortcut);
+    return ()=>window.removeEventListener("keydown",shortcut);
+  },[]);
+
   function preference(nextHi,nextPersonality,nextContent=contentLanguage){
     setHi(nextHi);setPersonality(nextPersonality);setContentLanguage(nextContent);
-    localStorage.setItem(prefs,JSON.stringify({hi:nextHi,personality:nextPersonality,contentLanguage:nextContent}));
+    localStorage.setItem(preferenceKey,JSON.stringify({hi:nextHi,personality:nextPersonality,contentLanguage:nextContent}));
   }
   function assistantAction(action){
     if(action.type==="set_personality"){
@@ -165,8 +228,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   }
   async function mutate(update,proposalId){
     setBusy(true);
-    try{await locked(key,async()=>{
-      const existing=current(key)||data;
+    try{await withWorkspace(async(existing,persist)=>{
       if(proposalId && !existing.proposals?.some(proposal=>proposal.id===proposalId)) {
         throw Error(t("This proposal has already been resolved.","इस प्रस्ताव पर पहले ही निर्णय हो चुका है।"));
       }
@@ -176,14 +238,40 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
       const summary=await api("ledger/summary?day="+day,summaryState(state,month,sample));
       const next={...existing,state,summary};
       if(proposalId) next.proposals=existing.proposals.filter(proposal=>proposal.id!==proposalId);
-      localStorage.setItem(key,JSON.stringify(next));setData(next);setError("");
+      await persist(next);setData(next);setError("");
     })}finally{setBusy(false)}
+  }
+  async function resolveBill(id,action,entryId) {
+    await withWorkspace(async(existing,persist)=>{
+      const day=localDay();
+      const patch=billTransition(existing.overview.bills,existing.state.entries,id,action,day,entryId);
+      const state={...existing.state,entries:patch.entries};
+      const summary=await api("ledger/summary?day="+day,summaryState(state,day.slice(0,7),sample));
+      const next={...existing,overview:{...existing.overview,bills:patch.bills},state,summary};
+      await persist(next);
+      setData(next);
+    });
+  }
+  async function saveMovements(movements) {
+    await withWorkspace(async(existing,persist)=>{
+      const day=localDay();
+      const income=existing.overview.income;
+      const known=new Set([...existing.state.entries,...income].map(row=>row.id));
+      const added=movements.filter(row=>!known.has(row.id));
+      const nextIncome=[...income,...added.filter(row=>row.kind==="income").map(row=>({...row,name:row.merchant}))];
+      const state={...monthlyState(existing.state,day.slice(0,7)),
+        entries:[...existing.state.entries,...added.filter(row=>row.kind==="expense")]};
+      const summary=await api("ledger/summary?day="+day,summaryState(state,day.slice(0,7),sample));
+      const next={...existing,state,summary,overview:{...existing.overview,income:nextIncome}};
+      await persist(next);
+      setData(next);
+    });
   }
   async function deferBudget() {
     try {
-      await locked(key,() => {
-        const next={...(current(key)||data),setupDeferred:true};
-        localStorage.setItem(key,JSON.stringify(next));
+      await withWorkspace(async(existing,persist)=>{
+        const next={...existing,setupDeferred:true};
+        await persist(next);
         setData(next);
       });
       setBudget(null);
@@ -194,54 +282,49 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
     setBudget(null);
   }
   async function updateProposals(update) {
-    await locked(key,()=>{
-      const existing=current(key)||data;
+    await withWorkspace(async(existing,persist)=>{
       const next={...existing,proposals:update(existing.proposals||[])};
-      localStorage.setItem(key,JSON.stringify(next));
+      await persist(next);
       setData(next);
     });
   }
   async function updateSplits(update) {
-    await locked(key,()=>{
-      const existing=current(key)||data;
+    await withWorkspace(async(existing,persist)=>{
       const splits=existing.splits||[];
       const updated=update(splits);
       if(updated===splits) return;
       const next={...existing,splits:updated};
-      localStorage.setItem(key,JSON.stringify(next));
+      await persist(next);
       setData(next);
     });
   }
   async function updateSavingsHistory(update) {
-    return locked(key, () => {
-      const existing = current(key) || data;
+    return withWorkspace(async(existing,persist)=>{
       const records = existing.savingsHistory || [];
       const updated = update(records);
       if (updated === records) return false;
       const savingsGoals = removeMissingContributions(existing.savingsGoals, updated);
       const next = { ...existing, savingsHistory: updated, savingsGoals };
-      localStorage.setItem(key, JSON.stringify(next));
+      await persist(next);
       setData(next);
       return true;
     });
   }
   async function updateSavingsGoals(action) {
-    return locked(key, () => {
-      const existing = current(key) || data;
+    return withWorkspace(async(existing,persist)=>{
       const previous = existing.savingsGoals || { goals: [], allocations: {} };
       const savingsGoals = changeSavingsGoals(previous, existing.savingsHistory || [], action);
       if (savingsGoals === previous) return false;
       const next = { ...existing, savingsGoals };
-      localStorage.setItem(key, JSON.stringify(next));setData(next);
+      await persist(next);setData(next);
       return true;
     });
   }
   async function updateOverview(kind,update) {
-    await locked(key,()=>{
-      const existing=current(key)||data;
+    await withWorkspace(async(existing,persist)=>{
       const overview=existing.overview||initialOverview(sample,localDay());
       const next={...existing,overview:{...overview,[kind]:update(overview[kind])}};
-      localStorage.setItem(key,JSON.stringify(next));
+      await persist(next);
       setData(next);
     });
   }
@@ -275,6 +358,12 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   const hasBudget=sample || Boolean(data.state.budgets?.[month]);
   const openBudget=()=>setBudget({limits:hasBudget ? Object.fromEntries(data.summary.categories.map(row=>[row.name,row.budget])) : null});
   const openLog=()=>setLog({});
+  const openAdd=()=>launchTool("add");
+  function openCapture(method) {
+    if(method==="receipt") {launchTool("intake",{inputMode:"file"});return;}
+    if(panel) closePanel();
+    setLog({method});
+  }
   const openAssistant=()=>launchTool("assistant");
   const openExpense=id=>setPanel({kind:"expense",id});
   const openCategory=name=>setPanel({kind:"category",name});
@@ -332,49 +421,120 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
   function dismissProposal(proposal) {
     resolveProposal(proposal,"dismissed").catch(err=>setError(err.message));
   }
-  const panelTitle=panel && ({intake:t("Universal input","सभी तरह के इनपुट"),"buy-smart":t("Buy Smart","स्मार्ट खरीद"),assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
+  const day=localDay();
+  const dueBills=overview.bills.filter(row=>!row.paid&&!row.resolution&&row.date<=day).sort((a,b)=>a.date.localeCompare(b.date));
+  const pendingCount=proposals.length+dueBills.length;
+  const catalog=overview.catalog||initialCatalog;
+  const queueProps={proposals,bills:dueBills,busy,t,onReview:proposal=>setPanel({kind:"review",proposal}),onDismiss:dismissProposal,
+    onBills:id=>setPanel({kind:"occurrence",id}),today:day,locale:hi?"hi-IN":"en-IN"};
+  function navLink([id,en,hindi,icon],extraClass) {
+    return <a key={id} className={extraClass} href={"#"+id} aria-label={t(en,hindi)} title={t(en,hindi)} onClick={tab===id?()=>setPanel(null):undefined} aria-current={tab===id?"page":undefined}>
+      <Icon name={icon}/><span>{t(en,hindi)}</span>{id==="inbox"&&pendingCount>0&&<span className="phase-count" aria-label={t(`${pendingCount} pending`,`${pendingCount} बाकी`)}>{pendingCount}</span>}
+    </a>;
+  }
+  const panelTitle=panel && ({occurrence:t("Review payment","भुगतान जाँचें"),help:t("Workspace help","कार्यक्षेत्र सहायता"),add:t("Add entry","एंट्री जोड़ें"),search:t("Search workspace","कार्यक्षेत्र खोजें"),intake:t("Universal input","सभी तरह के इनपुट"),"buy-smart":t("Buy Smart","स्मार्ट खरीद"),assistant:t("Voiced Assistant","आवाज़ वाला सहायक"),expense:t("Expense details","खर्च का विवरण"),
     category:t("Category details","श्रेणी का विवरण"),review:t("Review budget change","बजट बदलाव की समीक्षा"),
-    income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर"),tools:t("Tools","टूल्स"),
+    income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर"),tools:t("Explore workspace","कार्यक्षेत्र देखें"),
     split:t("Split a bill","बिल बाँटें"),savings:t("Savings history","बचत का इतिहास"),goals:t("Savings goals","बचत के लक्ष्य"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
-  return <div className="workspace-shell" data-page={tab}>
+  return <div className="workspace-shell phase-workspace" data-page={tab} data-rail={compact?"compact":undefined}>
+    <a className="phase-skip" href="#workspace-content" onClick={event=>{event.preventDefault();document.getElementById("workspace-content")?.focus();}}>{t("Skip to content","मुख्य सामग्री पर जाएँ")}</a>
     <aside className="workspace-sidebar">
     <header className="workspace-header">
-      <a href="#dashboard" className="brand" aria-label="BachatCopilot Overview"><span className="brandmark"><i/><i/><i/></span>Bachat<span>Copilot</span></a>
-      <button className="primary global-log" onClick={openLog}><Icon name="plus" size={17}/>{t("Log expense","खर्च जोड़ें")}</button>
+      <a href="#dashboard" className="brand" aria-label={t("BachatCopilot Home","BachatCopilot होम")}><span className="brandmark"><i/><i/><i/></span><span className="brand-text">Bachat<span>Copilot</span></span></a>
+      <button type="button" className="primary global-log" onClick={openAdd} aria-haspopup="dialog" aria-label={t("Add entry","एंट्री जोड़ें")}><Icon name="plus" size={17}/><span>{t("Add entry","एंट्री जोड़ें")}</span></button>
       <details className="workspace-settings"><summary aria-label={t("Settings","सेटिंग्स")}>
         <span className="workspace-avatar"><Icon name="user" size={17}/></span>
-        <span className="workspace-profile"><strong>{sample?t("Sample workspace","नमूना कार्यक्षेत्र"):t("Personal workspace","निजी कार्यक्षेत्र")}</strong><small>{t("Settings","सेटिंग्स")}</small></span>
+        <span className="workspace-profile"><strong>{profile?.name||(sample?t("Sample workspace","नमूना कार्यक्षेत्र"):t("Personal workspace","निजी कार्यक्षेत्र"))}</strong><small>{t("Settings","सेटिंग्स")}</small></span>
         <span className="workspace-settings-icon"><Icon name="adjust" size={17}/></span>
       </summary>
         <div className="workspace-settings-menu">
+          <small>{profile?.email||(sample?"BachatCopilot Demo":"Local workspace")}</small>
+          <a href="#settings">{t("Workspace settings","कार्यक्षेत्र सेटिंग्स")}</a>
           <button onClick={openAccess}>{t("Access mode","एक्सेस मोड")} · {({demo:"Demo",live:"Live",byok:"BYOK"})[mode]}</button>
           <button onClick={()=>preference(!hi,personality)}>{t("Language · English","भाषा · हिन्दी")}</button>
-          {mode==="demo"&&!sample&&<button onClick={()=>switchView(true)}>{t("View sample data","नमूना डेटा देखें")}</button>}
+          <a href="#import">{t("Import data","डेटा आयात करें")}</a><a href="#help">{t("Keyboard shortcuts","कीबोर्ड शॉर्टकट")}</a>
+          {!profile&&<a href="/app?account=register">{t("Create account","खाता बनाएँ")}</a>}<button onClick={logout}>{t("Sign out","साइन आउट")}</button>
+          {!profile&&mode==="demo"&&!sample&&<button onClick={()=>switchView(true)}>{t("View sample data","नमूना डेटा देखें")}</button>}
         </div>
       </details>
     </header>
     <nav className="workspace-nav" aria-label={t("Main navigation","मुख्य मेनू")}>
-      {tabs.map(([id,en,hindi,icon])=><a key={id} href={"#"+id} aria-current={tab===id&&!panel?.routeLink?"page":undefined}><Icon name={icon} size={18}/>{t(en,hindi)}</a>)}
-      <button type="button" className="tool-nav-button tools-trigger" aria-haspopup="dialog" aria-expanded={panel?.kind==="tools"} onClick={()=>launchTool("tools")}>
-        <Icon name="dashboard" size={18}/>{t("Tools","टूल्स")}
-      </button>
-      <div className="desktop-tools">{tools.map(({id,icon,label})=>
-        <button key={id} type="button" className="tool-nav-button" aria-haspopup="dialog" aria-current={panel?.kind===id?"page":undefined} onClick={()=>launchTool(id)}><Icon name={icon} size={18}/>{t(...label)}</button>)}
+      {tabs.slice(0,2).map(item=>navLink(item))}
+      <button type="button" className="tool-nav-button phase-mobile-add" onClick={openAdd} aria-haspopup="dialog"><Icon name="plus"/>{t("Add","जोड़ें")}</button>
+      {navLink(tabs[2])}
+      {navLink(tabs[3],"phase-desktop-nav")}
+      {navLink(tabs[4],"phase-desktop-nav")}
+      <div className="phase-nav-manage phase-nav-secondary">
+        <p className="phase-nav-heading">{t("Manage","प्रबंधित करें")}</p>
+        {tabs.slice(5,10).map(item=>navLink(item))}
+        <p className="phase-nav-heading">BachatCopilot</p>
+        {tabs.slice(10).map(item=>navLink(item))}
+        <button type="button" className="tool-nav-button" aria-haspopup="dialog" onClick={()=>launchTool("split")}><Icon name="split"/>{t("Splits","बँटवारे")}</button>
+        <button className="tool-nav-button phase-rail-toggle" type="button" aria-label={compact?t("Expand navigation","मेनू खोलें"):t("Collapse navigation","मेनू छोटा करें")} onClick={()=>setCompact(value=>!value)}><Icon name="dashboard"/>{!compact&&t("Collapse","छोटा करें")}</button>
+        <button className="tool-nav-button" type="button" aria-label={t("Help","सहायता")} onClick={()=>launchTool("help")}><Icon name="chat"/>{!compact&&t("Help","सहायता")}</button>
       </div>
+      <button type="button" className="tool-nav-button tools-trigger" aria-haspopup="dialog" onClick={()=>launchTool("tools")}><Icon name="dashboard"/>{t("More","और")}</button>
     </nav>
     </aside>
-    <main className="workspace-main">
-    {sample&&tab!=="dashboard"&&<aside className="sample-banner"><strong>{t("Sample data","नमूना डेटा")}</strong><button onClick={()=>switchView(false)}>{t("Start my own budget","अपना बजट शुरू करें")}</button></aside>}
+    <main className="workspace-main" id="workspace-content" tabIndex={-1}>
+    <div className="phase-toolbar">
+      {sample&&<div className="phase-sample"><strong>{t("Sample data","नमूना डेटा")}</strong><a href="/app?account=register">{t("Create my account","अपना खाता बनाएँ")}</a></div>}
+      <div className="phase-toolbar-actions">
+            <div className="home-quick-capture">
+          {[
+            ["voice","mic",t("Voice","आवाज़"),"V"],
+            ["receipt","scan",t("Receipt","रसीद"),"R"],
+            ["manual","plus",t("Manual","मैन्युअल"),"N"],
+          ].map(([method,icon,label,shortcut])=><button key={method} type="button" data-shortcut={"capture-"+method} aria-keyshortcuts={shortcut}
+            aria-haspopup={method==="manual"?"dialog":undefined} onClick={()=>method==="manual"?openCapture(method):location.hash=method}><Icon name={icon} size={16}/>{label}</button>)}
+        </div>
+        <button type="button" id="workspace-search" onClick={()=>launchTool("search")} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><Icon name="search"/>{t("Search","खोजें")}<kbd aria-hidden="true">Ctrl K</kbd></button>
+        <button type="button" className="assistant-launcher" onClick={openAssistant} aria-haspopup="dialog"><Icon name="spark"/>{t("Ask Sarvam","Sarvam से पूछें")}</button>
+      </div>
+    </div>
     {error&&<div className="error" role="alert">{error}<button aria-label="Dismiss message" onClick={()=>setError("")}>×</button></div>}
-    {tab==="dashboard"&&<Home data={{...data,overview}} t={t} hi={hi} hasBudget={hasBudget} busy={busy} openBudget={openBudget} openAssistant={openAssistant} openBriefing={openBriefing} openIntake={()=>launchTool("intake")} openTools={()=>launchTool("tools")} openLog={openLog} onExpense={openExpense} onCategory={openCategory} onIncome={openIncome} onBills={openBills} proposals={proposals} onReview={proposal=>setPanel({kind:"review",proposal})} onDismiss={dismissProposal} startPersonal={sample?()=>switchView(false):null}/>}
-    {tab==="activity"&&<Activity data={{...data,overview}} t={t} hi={hi} openLog={openLog} onExpense={openExpense} onIncome={openIncome} openAssistant={openAssistant}/>}
-    {tab==="budgets"&&<Budgets summary={data.summary} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} openGoals={()=>launchTool("goals")} onCategory={openCategory} openAssistant={openAssistant}/>}
+    {tab==="dashboard"&&<Home data={{...spending,overview}} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} onExpense={openExpense} onIncome={openIncome} queue={<ReviewQueue {...queueProps} preview/>}/>}
+    {tab==="voice"&&<QuickLog catalog={catalog} inline initialDraft={{method:"voice"}} entries={ledger.entries} openReceipt={()=>{location.hash="receipt";}}
+      openSplit={splitFromExpense} t={t} hi={hi} close={()=>{location.hash="activity";}} save={saveMovements} mode={mode} openAccess={openAccess}/>}
+    {tab==="receipt"&&<div className="phase-stack"><div className="workspace-heading"><h1>{t("Receipt","रसीद")}</h1><a href="#voice">{t("Use voice","आवाज़ का इस्तेमाल करें")}</a></div>
+      <UniversalInput initialMode="file" t={t} mode={mode} onRoute={routeIntake} openAccess={openAccess}/></div>}
+    {tab==="activity"&&<Activity data={{...spending,overview}} t={t} hi={hi} openLog={openLog} onExpense={openExpense} onIncome={openIncome} filter={filter}/>}
+    {tab==="inbox"&&<><div className="workspace-heading"><h1>{t("Inbox","इनबॉक्स")}</h1></div><InboxView queue={queueProps} bills={overview.bills} entries={ledger.entries} openExpense={openExpense} t={t}/></>}
+    {tab==="insights"&&<Insights data={{...spending,overview}} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} openLog={openLog} onIncome={openIncome} openBriefing={openBriefing}/>}
+    {tab==="budgets"&&<Budgets summary={spending.summary} bills={overview.bills} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} openGoals={()=>launchTool("goals")} onCategory={openCategory} onBills={openBills}/>}
+    {tab==="recurring"&&<><div className="workspace-heading"><h1>{t("Recurring","नियमित भुगतान")}</h1><button onClick={()=>openBills()}>{t("Manage bills","बिल प्रबंधित करें")}</button></div>
+      <RecurringList {...queueProps} bills={overview.bills}/></>}
+    {tab==="sharing"&&<div className="phase-stack"><SharedLedger workspaceUser={profile} t={t}/><details><summary>{t("Device-only groups and personal splits","इस डिवाइस के समूह और निजी बँटवारे")}</summary><SharingGroups groups={overview.groups||[]} saveGroups={update=>updateOverview("groups",items=>update(items||[]))} entries={ledger.entries} splits={data.splits||[]} updateSplits={updateSplits} mode={mode} locale={queueProps.locale} t={t}/></details></div>}
+    {tab==="categories"&&<CategoryManager catalog={catalog} expenses={spending.state.entries} income={overview.income} save={update=>updateOverview("catalog",items=>update(items||initialCatalog))} t={t}/>}
+    {tab==="merchants"&&<LedgerDirectory type={tab} entries={spending.state.entries} month={month} t={t} hi={hi}/>}
+    {tab==="import"&&<div className="phase-stack"><h1>{t("Import","आयात")}</h1><LedgerImport expenses={spending.state.entries} income={overview.income} save={saveMovements} t={t}/><section className="card"><p>{t("Review a bank message, receipt or payment screenshot.","बैंक संदेश, रसीद या भुगतान की तस्वीर जाँचें।")}</p><button onClick={()=>launchTool("intake")}>{t("Open Universal input","सभी इनपुट खोलें")}</button></section></div>}
+    {tab==="settings"&&<WorkspaceSettings profile={profile} logout={logout} t={t} mode={mode} sample={sample} openAccess={openAccess} hi={hi} toggleLanguage={()=>preference(!hi,personality)} switchView={switchView}/>}
+    {tab==="checks"&&<><div className="workspace-heading"><h1>{t("Purchase checks","खरीद की जाँच")}</h1></div><ToolsLauncher items={["xray","buy-smart","savings","goals"].map(id=>tools.find(tool=>tool.id===id))} openPanel={launchTool} t={t}/></>}
     {panel&&!budget&&<WorkspacePanel title={panelTitle} description={tools.find(tool=>tool.id===panel.kind)?.description} view={panel.kind} close={closePanel} openTools={isTool(panel.kind) ? ()=>launchTool("tools") : undefined} t={t}>
-      {panel.kind==="tools"&&<ToolsLauncher items={tools} openPanel={launchTool} t={t}/>}
+      {["tools","search"].includes(panel.kind)&&<WorkspaceDirectory key={panel.kind} t={t} searchable={panel.kind==="search"} rows={[...ledger.entries,...overview.income.map(row=>({...row,income:true}))]}
+        openTool={launchTool} openCapture={openCapture} cases={data.savingsHistory||[]} goTo={id=>{if(tab===id)closePanel();else {setPanel(null);location.replace("#"+id);}}}
+        openRecord={row=>setPanel({...panel,kind:row.income?"income":"expense",id:row.id})}/>}
+      {panel.kind==="occurrence"&&<BillOccurrence key={panel.id} bill={overview.bills.find(row=>row.id===panel.id)} bills={overview.bills} entries={ledger.entries} t={t} locale={queueProps.locale} resolve={(action,entry)=>resolveBill(panel.id,action,entry)}/>}
+      {panel.kind==="help"&&<div className="home-shell-links"><p>{t("Ctrl or ⌘ K opens search. V opens voice, R opens receipt and N opens manual entry.","Ctrl या ⌘ K से खोज, V से आवाज़, R से रसीद और N से मैन्युअल एंट्री खुलती है।")}</p><a href="#settings">{t("Account and local data","खाता और स्थानीय डेटा")}</a><a href="#dashboard">{t("Open this workspace on the web","वेब पर कार्यक्षेत्र खोलें")}</a></div>}
+      {panel.kind==="add"&&<div className="capture-choices">
+        <p>{t("Choose how to start. Check the entry before it goes into Activity.","शुरू करने का तरीका चुनें। लेनदेन में जोड़ने से पहले एंट्री जाँचें।")}</p>
+        {[
+          ["mic",t("Voice expense","आवाज़ से खर्च"),t("Speak a purchase in your own words","अपने शब्दों में खर्च बताएँ"),()=>openCapture("voice")],
+          ["spark",t("Describe an expense","खर्च के बारे में लिखें"),t("Turn a short description into a draft","छोटे विवरण से ड्राफ़्ट बनाएँ"),()=>{closePanel();setLog({method:"text"});}],
+          ["scan",t("Receipt or bill","रसीद या बिल"),t("Choose an image or PDF to review","जाँचने के लिए तस्वीर या PDF चुनें"),()=>openCapture("receipt")],
+          ["chat",t("Paste bank SMS","बैंक SMS पेस्ट करें"),t("Review details from a UPI or bank alert","UPI या बैंक संदेश की जानकारी जाँचें"),()=>{closePanel();setLog({method:"sms"});}],
+          ["plus",t("Manual expense","खर्च खुद दर्ज करें"),t("Enter the merchant, amount and category","व्यापारी, राशि और श्रेणी दर्ज करें"),()=>openCapture("manual")],
+          ["wallet",t("Log income","आय जोड़ें"),t("Record money you received","मिली हुई राशि दर्ज करें"),()=>setPanel({...panel,kind:"income"})],
+          ["adjust",t("Universal input","सभी तरह के इनपुट"),t("Start with a link, payment screenshot or request","लिंक, भुगतान की तस्वीर या अनुरोध से शुरू करें"),()=>launchTool("intake")],
+        ].map(([icon,label,description,action])=><button key={icon} type="button" onClick={action}>
+          <span className="capture-choice-icon"><Icon name={icon}/></span><span><strong>{label}</strong><small>{description}</small></span><Icon name="arrow" size={15}/>
+        </button>)}
+      </div>}
       {panel.kind==="buy-smart"&&<BuySmart initialLink={panel.link} t={t} mode={mode} openAccess={()=>{closePanel();openAccess();}}/>}
-      {panel.kind==="intake"&&<UniversalInput t={t} mode={mode} onRoute={routeIntake} openAccess={()=>{closePanel();openAccess();}}/>}
+      {panel.kind==="intake"&&<UniversalInput initialMode={panel.inputMode} t={t} mode={mode} onRoute={routeIntake} openAccess={()=>{closePanel();openAccess();}}/>}
       {panel.kind==="split"&&<Split initialDraft={panel.draft} key={panel.id||"split"} entries={data.state.entries} initialExpense={panel.id} splits={data.splits||[]} updateSplits={updateSplits} mode={mode} locale={hi?"hi-IN":"en-IN"} t={t}/>}
-      {panel.kind==="xray"&&<Xray initialDraft={panel.draft} openAccess={()=>{closePanel();openAccess();}} key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} saveHistory={sample ? null : entry=>updateSavingsHistory(records=>recordSavingsCase(records,entry))} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}/>}
+      {panel.kind==="xray"&&<Xray initialDraft={panel.draft} openAccess={()=>{closePanel();openAccess();}} key={String(Boolean(panel.replay))} initialReplay={panel.replay} locale={hi?"hi-IN":"en-IN"} target={contentLanguage} t={t} saveHistory={sample ? null : entry=>updateSavingsHistory(records=>recordSavingsCase(records,entry))} record={(id,value)=>mutate(st=>({...st,savings:{...st.savings,[id]:value}}))}
+        onReviewedReceipt={draft=>{closePanel();setLog({...draft,method:"manual",source:"receipt"});}}/>}
       {panel.kind==="savings"&&<SavingsHistory records={data.savingsHistory||[]} t={t} openGoals={()=>launchTool("goals")}
         remove={id=>updateSavingsHistory(records=>records.filter(row=>row.id!==id))}/>}
       {panel.kind==="goals"&&<SavingsGoals state={data.savingsGoals} records={data.savingsHistory||[]} update={updateSavingsGoals}
@@ -382,7 +542,7 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
       {panel.kind==="assistant"&&<Assistant personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={data.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}
         openBudget={()=>{closePanel();openBudget();}} onPersonality={next=>preference(hi,next)} onAction={assistantAction} mode={mode} openAccess={()=>{closePanel();openAccess();}} t={t}
         recordProposal={proposal=>updateProposals(items=>[proposal,...items])} resolveProposal={resolveProposal}/>}
-      {selectedExpense&&<ExpenseDetail key={selectedExpense.id} row={selectedExpense} hi={hi} t={t} save={saveExpense} openAssistant={askAboutExpense} openSplit={splitFromExpense}/>}
+      {selectedExpense&&<ExpenseDetail catalog={catalog} key={selectedExpense.id} row={selectedExpense} hi={hi} t={t} save={saveExpense} openAssistant={askAboutExpense} openSplit={splitFromExpense}/>}
       {(panel.kind==="income"||panel.kind==="bills")&&<OverviewRecords key={panel.kind} kind={panel.kind} records={overview[panel.kind]} initialId={panel.id} t={t} locale={hi?"hi-IN":"en-IN"} save={update=>updateOverview(panel.kind,update)}/>}
       {selectedCategory&&<div className="expense-overview"><h3>{hi?hiCategories[categories.indexOf(selectedCategory.name)]:selectedCategory.name}</h3>
         <p>{money(selectedCategory.spent)} {t("spent of","खर्च, कुल")} {money(selectedCategory.budget)} {t("budgeted","बजट में")}</p>
@@ -393,7 +553,68 @@ function LedgerWorkspace({sample,mode,openAccess,switchView,startBudget}) {
         setPanel(currentPanel=>currentPanel===panel?null:currentPanel);
       }} t={t}/>}
     </WorkspacePanel>}
-    {log&&<QuickLog initialDraft={log} hi={hi} t={t} close={()=>setLog(false)} save={row=>mutate(st=>({...st,entries:[...st.entries,row]}))} mode={mode} openAccess={openAccess}/>}
+    {log&&<QuickLog catalog={catalog} initialDraft={log} entries={ledger.entries} openReceipt={()=>{setLog(false);launchTool("intake",{inputMode:"file"});}}
+      openSplit={splitFromExpense} hi={hi} t={t} close={()=>setLog(false)}
+      save={saveMovements} mode={mode} openAccess={openAccess}/>}
     {budget&&<BudgetSetup limits={budget.limits} hi={hi} t={t} save={saveBudget} close={()=>setBudget(null)} skip={budget.onboarding?deferBudget:null}/>}
     </main></div>;
+}
+
+function InboxView({queue,bills,entries,openExpense,t}){
+  const [view,setView]=useState("review");
+  const updates=[
+    ...bills.filter(row=>row.paid||row.resolution).map(row=>({id:row.id,label:row.name,detail:row.resolution||"paid",date:row.date,open:()=>queue.onBills(row.id)})),
+    ...entries.filter(row=>row.captureSource||row.source==="csv").map(row=>({id:row.id,label:row.merchant,detail:row.captureSource||"CSV",date:row.date,open:()=>openExpense(row.id)})),
+  ].sort((a,b)=>b.date.localeCompare(a.date));
+  return <div className="phase-stack"><div className="management-controls"><div className="segments">{[["review",t("To review","जाँचें")],["updates",t("Updates","अपडेट")]].map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</div></div>
+    {view==="review"?<ReviewQueue {...queue}/>:<section className="card"><h2>{t("Recorded activity","दर्ज गतिविधि")}</h2>{updates.map(row=><button className="group-row" key={row.id} onClick={row.open}><span>{row.label}<small>{row.date} · {row.detail}</small></span><Icon name="arrow"/></button>)}{!updates.length&&<p>{t("Reviewed payments and saved captures will appear here.","जाँचे हुए भुगतान और सहेजी एंट्री यहाँ दिखेंगी।")}</p>}</section>}</div>;
+}
+
+function RecurringList({bills,t,today,...actions}) {
+  const [kind,setKind]=useState("all");
+  const groups=new Map();
+  const titles=[t("Due now","अभी देय"),t("Next seven days","अगले सात दिन"),t("Later","बाद में"),t("Reviewed","जाँचे गए")];
+  for(const bill of [...bills].sort((a,b)=>a.date.localeCompare(b.date))){
+    if(kind!=="all"&&(bill.kind||"bill")!==kind)continue;
+    const title=titles[bill.paid||bill.resolution?3:bill.date<=today?0:bill.date<=addDays(today,7)?1:2];
+    if(!groups.has(title)) groups.set(title,[]);
+    groups.get(title).push(bill);
+  }
+  if(!bills.length) return <p>{t("Add your first bill in Manage bills.","बिल प्रबंधित करें में पहला बिल जोड़ें।")}</p>;
+  return <div className="phase-stack"><div className="management-controls"><div className="segments">{[["all",t("All","सभी")],["bill",t("Bills","बिल")],["trial",t("Trials","ट्रायल")]].map(([id,label])=><button key={id} aria-pressed={kind===id} onClick={()=>setKind(id)}>{label}</button>)}</div></div>{!groups.size&&<p>{t("No matching payments.","कोई भुगतान नहीं मिला।")}</p>}{titles.filter(title=>groups.has(title)).map((title,index)=><ReviewQueue {...actions} t={t} today={today} key={title} title={title} headingId={"recurring-group-"+index} proposals={[]} bills={groups.get(title)}/>)}</div>;
+}
+
+function WorkspaceDirectory({t,searchable,rows,openTool,openCapture,cases,goTo,openRecord}) {
+  const [query,setQuery]=useState("");
+  const normalize=value=>value.normalize("NFKD").replace(/\p{Diacritic}/gu,"").toLocaleLowerCase().trim();
+  const needle=normalize(query);
+  const matches=(...labels)=>labels.some(label=>normalize(label||"").includes(needle));
+  const pages=tabs.filter(([,en,hindi])=>matches(en,hindi));
+  const directoryTools=[...tools,{id:"briefing",icon:"play",label:["Daily briefing","दैनिक सार"]}]
+    .filter(({label})=>matches(...label));
+  const records=needle?rows.filter(row=>matches(row.merchant,row.name,row.note,row.category,row.categoryLabel)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12):[];
+  const captureActions=[["voice","mic","Voice","आवाज़"],["receipt","scan","Receipt","रसीद"],["manual","plus","Manual","मैन्युअल"]].filter(([, ,en,hindi])=>matches(en,hindi));
+  const caseMatches=needle?cases.filter(row=>matches(row.merchant,row.title,row.label)).slice(0,5):[];
+  function move(event) {
+    if(!searchable||!["ArrowDown","ArrowUp","Enter"].includes(event.key)) return;
+    const results=[...event.currentTarget.querySelectorAll("section a, section button")];
+    const index=results.indexOf(document.activeElement);
+    if(!results.length) return;
+    if(event.key==="Enter") {
+      if(index===-1) {event.preventDefault();results[0].click();}
+      return;
+    }
+    event.preventDefault();
+    if(index===0&&event.key==="ArrowUp") event.currentTarget.querySelector("input")?.focus();
+    else results[index<0?(event.key==="ArrowDown"?0:results.length-1):Math.min(results.length-1,index+(event.key==="ArrowDown"?1:-1))]?.focus();
+  }
+  return <div className="phase-directory" onKeyDown={move}>
+    {searchable&&<label>{t("Find a page, tool or transaction","पेज, टूल या लेनदेन खोजें")}<input name="workspace-query" type="search" value={query} autoComplete="off" onChange={event=>setQuery(event.target.value)}/></label>}
+    {!pages.length&&!directoryTools.length&&!records.length&&!captureActions.length&&!caseMatches.length&&<p role="status">{t("No matches. Try another search.","कुछ नहीं मिला। दूसरा शब्द खोजें।")}</p>}
+    {searchable&&!!captureActions.length&&<section><h3>{t("Capture","इनपुट")}</h3><div className="phase-entry-grid">{captureActions.map(([method,icon,en,hindi])=><button key={method} type="button" onClick={()=>openCapture(method)}><Icon name={icon}/>{t(en,hindi)}</button>)}</div></section>}
+    {!!caseMatches.length&&<section><h3>{t("Purchase cases","खरीद के मामले")}</h3><div className="phase-entry-grid">{caseMatches.map((row,index)=><button key={row.id||index} type="button" onClick={()=>openTool("savings")}>{row.merchant||row.title||row.label}</button>)}</div></section>}
+    {!!pages.length&&<section><h3>{t("Pages","पेज")}</h3><div className="phase-entry-grid">{pages.map(([id,en,hindi,icon])=><a key={id} href={"#"+id} onClick={event=>{if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();goTo(id);}}}><Icon name={icon}/>{t(en,hindi)}</a>)}</div></section>}
+    {!!directoryTools.length&&<section><h3>{t("Tools","टूल्स")}</h3><div className="phase-entry-grid">{directoryTools.map(({id,icon,label})=><button key={id} type="button" onClick={()=>openTool(id)}><Icon name={icon}/>{t(...label)}</button>)}</div></section>}
+    {!!records.length&&<section><h3>{t("Transactions","लेनदेन")}</h3><div className="phase-entry-grid">{records.map(row=><button key={row.id} type="button" onClick={()=>openRecord(row)}><span>{row.merchant||row.name} <small><time dateTime={row.date}>{row.date}</time></small></span><b>{money(row.amount_paise)}</b></button>)}</div></section>}
+  </div>;
 }

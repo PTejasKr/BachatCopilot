@@ -22,7 +22,8 @@ export default function WorkspacePanel({title,description,view,close,openTools,t
   },[]);
   useEffect(()=>{
     dialog.current.scrollTop=0;
-    heading.current.focus({preventScroll:true});
+    const target=view==="search"?dialog.current.querySelector('input[type="search"]'):heading.current;
+    target?.focus({preventScroll:true});
   },[view]);
   return <dialog className="workspace-panel" data-view={view} ref={dialog} aria-labelledby="workspace-panel-title" onCancel={event=>{event.preventDefault();close();}}>
     <header className="section-title workspace-panel-header">

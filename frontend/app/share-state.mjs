@@ -1,11 +1,12 @@
-export function trackShares(splits, {id, expenseId, label, people, payer}) {
+export function trackShares(splits, {id, groupId, expenseId, label, people, payer}) {
   if (splits.some(split => split.id === id || (expenseId && split.expenseId === expenseId))) return splits;
   if (!Number.isInteger(payer) || payer < 0 || payer >= people.length) return splits;
   const shares = people.flatMap((person, index) => index === payer || person.amount_paise <= 0 ? [] : [{
     id: String(index), name: person.name, amount_paise: person.amount_paise,
     upiUri: person.upi?.uri || null, settledAt: null,
   }]);
-  return shares.length ? [{id, expenseId, label, shares}, ...splits] : splits;
+  const total_paise=people.reduce((sum,person)=>sum+person.amount_paise,0);
+  return shares.length ? [{id, ...(groupId&&{groupId}), expenseId, label, shares,total_paise,personal_paise:people[payer].amount_paise}, ...splits] : splits;
 }
 
 export function changeSettlement(splits, splitId, shareId, expected, settledAt) {

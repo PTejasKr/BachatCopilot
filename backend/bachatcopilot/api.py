@@ -6,6 +6,8 @@ from app.sarvam import request_key, select_key, valid_code
 from app.sarvam.payment_evidence import router as payment_router
 from app.sarvam.scans import router as scans_router
 
+from .accounts import router as accounts_router
+from .sharing import router as sharing_router
 from .buy_smart import router as buy_smart_router
 from .common import load_corpus
 from .assistant import router as assistant_router
@@ -16,6 +18,8 @@ from .translation import router as translation_router
 from .demos import DEMO_IDS, load_demo
 
 app = FastAPI(title="BachatCopilot")
+app.include_router(accounts_router)
+app.include_router(sharing_router)
 app.include_router(scans_router)
 app.include_router(payment_router)
 app.include_router(finance_router)
@@ -34,7 +38,10 @@ class AccessRequest(BaseModel):
 async def bind_sarvam_key(request: Request, call_next):
     token = request_key.set(select_key(request.headers))
     try:
-        return await call_next(request)
+        response = await call_next(request)
+        if request.url.path.startswith("/api/sharing/"):
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
     finally:
         request_key.reset(token)
 

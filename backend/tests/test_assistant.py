@@ -52,6 +52,37 @@ def test_offline_voice_samples():
     assert question["expense"] is None and "Shift" in question["transcript"]
 
 
+def test_expense_batch_preserves_each_movement_and_returns_transcript_on_ambiguity(monkeypatch):
+    monkeypatch.setattr(assistant, "make_client", object)
+    text = "Coffee 80, lunch 300, and received 1,000 from Ananya"
+    rows = [
+        {"merchant": merchant, "kind": kind, "amount_paise": amount, "date": DAY,
+         "category": "Food", "confidence": .9, "note": ""}
+        for merchant, kind, amount in [("Coffee", "expense", 8000), ("Lunch", "expense", 30000),
+                                       ("Ananya", "income", 100000)]
+    ]
+    monkeypatch.setattr(assistant, "complete", lambda *args: {"entries": rows})
+    result = client.post("/api/ledger/expense-draft", json={"text": text, "batch": True})
+    assert result.json()["entries"] == rows
+    rows[1]["amount_paise"] = 0
+    result = client.post("/api/ledger/expense-draft", json={"text": text, "batch": True})
+    assert result.json() == {"transcript": text, "expense": None, "entries": [], "mode": "transcript_only"}
+
+
+def test_typed_expense_review_with_and_without_sarvam(monkeypatch):
+    transcript = "Spent ₹245.50 at Swiggy"
+    offline_draft = client.post("/api/ledger/expense-draft", json={"text": transcript})
+    assert offline_draft.json() == {"transcript": transcript, "expense": None, "mode": "transcript_only"}
+    assert client.post("/api/ledger/expense-draft", json={"text": "  "}).status_code == 422
+
+    monkeypatch.setattr(assistant, "make_client", object)
+    monkeypatch.setattr(assistant, "complete", lambda *args: {
+        "merchant": "Swiggy", "category": "Food", "amount_paise": 24550, "note": "", "confidence": .9})
+    draft = client.post("/api/ledger/expense-draft", json={"text": transcript}).json()
+    assert draft["transcript"] == transcript and draft["mode"] == "live"
+    assert draft["expense"]["amount_paise"] == 24550
+
+
 @pytest.mark.parametrize("message", [
     "Shift INR 5000 from Shopping to Food.", "Shift ₹100 from Food to Food.",
     "Set Food budget to -₹100.", "Set Food budget to ₹-100.",
