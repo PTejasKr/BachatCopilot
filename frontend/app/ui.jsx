@@ -2,6 +2,9 @@
 import {request} from "./session";
 
 const paths = {
+  info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>,
+  chevron:<path d="m6 9 6 6 6-6"/>,
+  logout:<><path d="M10 4H4v16h6m4-12 4 4-4 4m-5-4h9"/></>,
   search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></>,
   inbox: <><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l2 3h4l2-3h5"/></>,
   chart: <><path d="M4 4v16h16M8 15l4-5 4 2 4-6"/></>,

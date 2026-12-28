@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {api,categories,hiCategories,decimal,Icon,money,localDay} from "./ui";
 import {availableCategories,initialCatalog} from "./workspace-catalog";
+import FeatureHelp from "./feature-help";
 import Voice from "./voice";
 import ShareTracker from "./share-tracker";
 import {trackShares} from "./share-state.mjs";
@@ -237,7 +238,10 @@ export function QuickLog({catalog=initialCatalog,t,hi,close,save,mode,openAccess
   return <Surface ref={dialog} className={inline?"card phase-capture phase-inline-capture":"expense-dialog phase-capture"} onCancel={event=>{event.preventDefault();requestClose();}} aria-labelledby="log-heading">
     <header className="section-title phase-capture-heading">
       <h2 id="log-heading" tabIndex={-1} ref={heading}>{confirmClose?t("Discard expense draft?","खर्च का ड्राफ़्ट हटाएँ?"):title}</h2>
-      <button type="button" className="square" disabled={busy} aria-label={t("Close","बंद करें")} onClick={requestClose}><Icon name="close"/></button>
+      <div className="capture-header-actions">
+        {!confirmClose&&<FeatureHelp key={method} feature={method==="review"?"manual":method||"add"} t={t} placement="panel"/>}
+        <button type="button" className="square" disabled={busy} aria-label={t("Close","बंद करें")} onClick={requestClose}><Icon name="close"/></button>
+      </div>
     </header>
     {confirmClose?<div className="phase-capture-body">
       <p>{t("The draft hasn’t been saved to Activity.","ड्राफ़्ट अभी लेनदेन में सहेजा नहीं गया है।")}</p>

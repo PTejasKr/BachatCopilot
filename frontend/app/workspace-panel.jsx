@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect,useRef} from "react";
+import FeatureHelp from "./feature-help";
 import {Icon} from "./ui";
 
 export default function WorkspacePanel({title,description,view,close,openTools,t,children}) {
@@ -32,6 +33,7 @@ export default function WorkspacePanel({title,description,view,close,openTools,t
         {description && <p>{t(...description)}</p>}
       </div>
       <div className="workspace-panel-nav">
+        <FeatureHelp key={view} feature={view} t={t} placement="panel"/>
         {openTools && <button type="button" onClick={openTools}>
           <Icon name="dashboard" size={16}/>{t("All tools","सभी टूल्स")}
         </button>}

@@ -15,6 +15,7 @@ import BuySmart from "./buy-smart";
 import WorkspacePanel from "./workspace-panel";
 import CategoryManager from "./category-manager";
 import {accountRequest} from "./account-entry";
+import FeatureHelp from "./feature-help";
 import WorkspaceSettings from "./workspace-settings";
 import SharedLedger from "./shared-ledger";
 import SharingGroups from "./sharing-groups";
@@ -445,19 +446,27 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
     <header className="workspace-header">
       <a href="#dashboard" className="brand" aria-label={t("BachatCopilot Home","BachatCopilot होम")}><span className="brandmark"><i/><i/><i/></span><span className="brand-text">Bachat<span>Copilot</span></span></a>
       <button type="button" className="primary global-log" onClick={openAdd} aria-haspopup="dialog" aria-label={t("Add entry","एंट्री जोड़ें")}><Icon name="plus" size={17}/><span>{t("Add entry","एंट्री जोड़ें")}</span></button>
-      <details className="workspace-settings"><summary aria-label={t("Settings","सेटिंग्स")}>
+      <details className="workspace-settings" onKeyDown={event=>{
+        if(event.key==="Escape"&&event.currentTarget.open){
+          event.preventDefault();
+          event.currentTarget.open=false;
+          event.currentTarget.querySelector("summary").focus();
+        }
+      }}><summary aria-label={t("Account menu","खाता मेनू")}>
         <span className="workspace-avatar"><Icon name="user" size={17}/></span>
         <span className="workspace-profile"><strong>{profile?.name||(sample?t("Sample workspace","नमूना कार्यक्षेत्र"):t("Personal workspace","निजी कार्यक्षेत्र"))}</strong><small>{t("Settings","सेटिंग्स")}</small></span>
-        <span className="workspace-settings-icon"><Icon name="adjust" size={17}/></span>
+        <span className="workspace-settings-icon"><Icon name="chevron" size={16}/></span>
       </summary>
         <div className="workspace-settings-menu" onClick={event=>{if(event.target.closest("a,button"))event.currentTarget.parentElement.open=false;}}>
           <small>{profile?.email||(sample?"BachatCopilot Demo":"Local workspace")}</small>
-          <a href="#settings">{t("Workspace settings","कार्यक्षेत्र सेटिंग्स")}</a>
-          <button onClick={openAccess}>{t("Access mode","एक्सेस मोड")} · {({demo:"Demo",live:"Live",byok:"BYOK"})[mode]}</button>
-          <button onClick={()=>preference(!hi,personality)}>{t("Language · English","भाषा · हिन्दी")}</button>
-          <a href="#import">{t("Import data","डेटा आयात करें")}</a><a href="#help">{t("Keyboard shortcuts","कीबोर्ड शॉर्टकट")}</a>
-          {!profile&&<a href="/app?account=register">{t("Create account","खाता बनाएँ")}</a>}<button onClick={logout}>{t("Sign out","साइन आउट")}</button>
-          {!profile&&mode==="demo"&&!sample&&<button onClick={()=>switchView(true)}>{t("View sample data","नमूना डेटा देखें")}</button>}
+          <a href="#settings"><Icon name="adjust"/>{t("Workspace settings","कार्यक्षेत्र सेटिंग्स")}</a>
+          <button onClick={openAccess}><Icon name="spark"/>{t("Sarvam access","Sarvam एक्सेस")} · {({demo:"Demo",live:"Live",byok:"BYOK"})[mode]}</button>
+          <button onClick={()=>preference(!hi,personality)}><Icon name="chat"/>{t("Language · English","भाषा · हिन्दी")}</button>
+          <a href="#import"><Icon name="plus"/>{t("Import data","डेटा आयात करें")}</a>
+          <a href="#help"><Icon name="info"/>{t("Keyboard shortcuts","कीबोर्ड शॉर्टकट")}</a>
+          {!profile&&<a href="/app?account=register"><Icon name="user"/>{t("Create account","खाता बनाएँ")}</a>}
+          {!profile&&mode==="demo"&&!sample&&<button onClick={()=>switchView(true)}><Icon name="home"/>{t("View sample data","नमूना डेटा देखें")}</button>}
+          <button className="profile-sign-out" onClick={logout}><Icon name="logout"/>{t("Sign out","साइन आउट")}</button>
         </div>
       </details>
     </header>
@@ -493,6 +502,7 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
         </div>
         <button type="button" id="workspace-search" onClick={()=>launchTool("search")} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><Icon name="search"/>{t("Search","खोजें")}<kbd aria-hidden="true">Ctrl K</kbd></button>
         <button type="button" className="assistant-launcher" onClick={openAssistant} aria-haspopup="dialog"><Icon name="spark"/>{t("Ask Sarvam","Sarvam से पूछें")}</button>
+        {tab!=="voice"&&<FeatureHelp key={tab} feature={tab} t={t}/>}
       </div>
     </div>
     {error&&<div className="error" role="alert">{error}<button aria-label="Dismiss message" onClick={()=>setError("")}>×</button></div>}
