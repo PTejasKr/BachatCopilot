@@ -9,7 +9,7 @@ export async function accountRequest(path,body,method){
   if(!response.ok){const err=new Error(typeof data.detail==="string"?data.detail:"Please check the fields and try again.");err.status=response.status;throw err;}
   return data;
 }
-export function AccountEntry({stage,setStage,profile,onAuthenticated,onReady,onDemo}){
+export function AccountEntry({stage,setStage,profile,onAuthenticated,onReady,onCancel,onDemo}){
   const [choice,setChoice]=useState("manual"),[secret,setSecret]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[visible,setVisible]=useState(false);
   const setup=stage==="setup",signup=stage==="register";
   function change(next){setError("");setVisible(false);setStage(next);}
@@ -39,5 +39,6 @@ export function AccountEntry({stage,setStage,profile,onAuthenticated,onReady,onD
     <label>Password<input required name="password" type={visible?"text":"password"} minLength={12} maxLength={128} autoComplete={signup?"new-password":"current-password"}/></label>
     <div className="account-password"><small>{signup?"At least 12 characters.":""}</small><button type="button" aria-pressed={visible} onClick={()=>setVisible(!visible)}>{visible?"Hide password":"Show password"}</button></div></>}
     {error&&<p role="alert">{error}</p>}<button className="account-primary" disabled={busy}>{busy?"Please wait…":setup?"Open my workspace":signup?"Create account":"Sign in"}</button></form>
+    {setup&&onCancel&&<button type="button" disabled={busy} onClick={onCancel}>Back to workspace</button>}
     {!setup&&<><button onClick={()=>change(signup?"signin":"register")}>{signup?"Already registered? Sign in":"New here? Create an account"}</button><button disabled={busy} onClick={()=>{setBusy(true);onDemo().catch(e=>setError(e.message)).finally(()=>setBusy(false));}}>Explore the demo →</button></>}</section></main>;
 }

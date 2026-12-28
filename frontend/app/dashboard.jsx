@@ -8,6 +8,7 @@ import {BudgetCards,MoneyFlow,UpcomingBills} from "../components/ui/sixpence-pan
 import MoneyRiver from "../components/ui/money-river";
 import {addDays,cashFlow} from "./overview-data";
 
+import {exportActivity} from "./workspace-download";
 import {categoryOf} from "./workspace-catalog";
 import {homeFigures} from "./home-state.mjs";
 
@@ -198,21 +199,6 @@ function groupRows(rows,keyFor) {
   return groups;
 }
 
-function exportActivity(rows) {
-  function quote(value) {
-    const text=String(value??"");
-    return '"' + (/^\s*[=+@-]|^[\t\r\n]/.test(text)?"'":"")+text.replaceAll('"','""')+'"';
-  }
-  const csv=[["Date","Type","Merchant or source","Category","Amount (INR)","Note"],
-    ...rows.map(row=>[row.date,row.income?"Income":"Expense",row.merchant||row.name,row.category,decimal(row.amount_paise),row.note])]
-    .map(row=>row.map(quote).join(",")).join("\r\n");
-  const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
-  const link=document.createElement("a");
-  link.href=url;
-  link.download="bachatcopilot-activity.csv";
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
 
 export function Activity({data,hi,t,openLog,onExpense,onIncome,filter}) {
   const [query,setQuery]=useState("");

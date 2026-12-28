@@ -9,7 +9,7 @@ import "../entry.css";
 const store="bachat.access.v1";
 const changed="bachat.account.changed";
 export default function AppPage(){
-  const [stage,setStage]=useState("loading"),[profile,setProfile]=useState(null),[mode,setMode]=useState("demo"),[error,setError]=useState("");
+  const [stage,setStage]=useState("loading"),[profile,setProfile]=useState(null),[mode,setMode]=useState("demo"),[error,setError]=useState(""),[editingAccess,setEditingAccess]=useState(false);
   useEffect(()=>{
     let active=true;
     async function initialize(){
@@ -45,7 +45,7 @@ export default function AppPage(){
     setProfile(user);setMode("demo");sessionStorage.setItem(store,JSON.stringify({mode:"demo",accountId:user.id,configured:!signup}));
     localStorage.setItem(changed,String(Date.now()));setStage(signup?"setup":"workspace");
   }
-  function ready(next,value){sessionStorage.setItem(store,JSON.stringify({mode:next,value,accountId:profile.id,configured:true}));setMode(next);setStage("workspace");}
+  function ready(next,value){setEditingAccess(false);sessionStorage.setItem(store,JSON.stringify({mode:next,value,accountId:profile.id,configured:true}));setMode(next);setStage("workspace");}
   async function exit(demo=false){
     await accountRequest("logout",{});sessionStorage.removeItem(store);sessionStorage.removeItem("bachat.demo.personal.v1");
     if(demo)sessionStorage.setItem(store,JSON.stringify({mode:"demo"}));
@@ -56,6 +56,6 @@ export default function AppPage(){
   if(stage==="loading")return <main className="workspace-loading">Opening workspace…</main>;
   if(stage==="error")return <main className="workspace-loading"><p role="alert">{error}</p><button onClick={()=>location.reload()}>Try again</button><button onClick={()=>{sessionStorage.setItem(store,JSON.stringify({mode:"demo"}));setStage("legacy");}}>Explore demo</button></main>;
   if(stage==="legacy")return <AccessGate app>{({mode,start})=><Workspace mode={mode} openAccess={start} logout={logout}/>}</AccessGate>;
-  if(stage==="workspace")return <>{error&&<p role="alert">{error}</p>}<Workspace profile={profile} mode={mode} openAccess={()=>setStage("setup")} logout={logout}/></>;
-  return <AccountEntry stage={stage} setStage={setStage} profile={profile} onAuthenticated={authenticated} onReady={ready} onDemo={()=>exit(true)}/>;
+  if(stage==="workspace")return <>{error&&<p role="alert">{error}</p>}<Workspace profile={profile} mode={mode} openAccess={()=>{setEditingAccess(true);setStage("setup");}} logout={logout}/></>;
+  return <AccountEntry stage={stage} setStage={setStage} profile={profile} onAuthenticated={authenticated} onReady={ready} onCancel={editingAccess?()=>{setEditingAccess(false);setStage("workspace");}:undefined} onDemo={()=>exit(true)}/>;
 }

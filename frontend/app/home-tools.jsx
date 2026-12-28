@@ -45,23 +45,6 @@ export function BillOccurrence({bill,bills,entries,t,locale,resolve}) {
   </div>;
 }
 
-export function WorkspaceSettings({profile,logout,t,hi,mode,sample,openAccess,toggleLanguage,switchView}) {
-  const [section,setSection]=useState("general");
-  const sections=[["general",t("General","सामान्य")],["automation",t("Automation","स्वचालन")],["privacy",t("AI and privacy","AI और गोपनीयता")],["data",t("Your data","आपका डेटा")],["help",t("Help and about","सहायता")]];
-  const identity=profile?.name||(sample?"BachatCopilot Demo":t("Device workspace","डिवाइस कार्यक्षेत्र"));
-  return <div className="phase-stack"><h1>{t("Settings","सेटिंग्स")}</h1><div className="account-settings">
-    <nav aria-label={t("Settings sections","सेटिंग अनुभाग")}>{sections.map(([id,label])=><button key={id} aria-pressed={section===id} onClick={()=>setSection(id)}>{label}</button>)}<button onClick={logout}>{t("Sign out","साइन आउट")}</button></nav>
-    <div className="phase-stack"><section className="card account-identity"><span aria-hidden="true">{identity.slice(0,1).toUpperCase()}</span><div><h2>{identity}</h2><small>{profile?.email||(sample?t("Sample data","नमूना डेटा"):t("Stored in this browser","इस ब्राउज़र में संग्रहीत"))}</small></div></section>
-    <section className="card home-shell-links"><h2>{sections.find(([id])=>section===id)[1]}</h2>
-    {section==="general"&&<><p>{t("Currency","मुद्रा")} · INR (₹)</p><button onClick={toggleLanguage}>{t("Language · English","भाषा · हिन्दी")}</button><a href="#sharing">{t("Your groups","आपके समूह")}</a>
-      {!profile&&<><a href="/app?account=register">{t("Create a personal account","निजी खाता बनाएँ")}</a><a href="/app?account=signin">{t("Sign in with email","ईमेल से प्रवेश")}</a>{mode==="demo"&&<button onClick={()=>switchView(!sample)}>{sample?t("Use device-only ledger","डिवाइस पर निजी खाता खोलें"):t("View sample data","नमूना डेटा देखें")}</button>}</>}</>}
-    {section==="automation"&&<><a href="#recurring">{t("Manage recurring payments","नियमित भुगतान प्रबंधित करें")}</a><a href="#inbox">{t("Review reminders and proposals","रिमाइंडर और प्रस्ताव देखें")}</a></>}
-    {section==="privacy"&&<><p>Sarvam · {mode==="live"?t("Access code","एक्सेस कोड"):mode==="byok"?t("Your API key","आपकी API कुंजी"):t("Live access off","लाइव एक्सेस बंद")}</p><p>{t("Keys and access codes last for this browser tab. Review captured entries before saving.","कुंजी और कोड इस टैब के लिए हैं। सहेजने से पहले एंट्री जाँचें।")}</p><button onClick={openAccess}>{t("Configure Sarvam","Sarvam सेट करें")}</button></>}
-    {section==="data"&&<><p>{profile?t("Your private workspace is saved to your account. Group members see bills you share with their group.","आपका निजी कार्यक्षेत्र खाते में सहेजा जाता है। समूह सदस्य केवल साझा बिल देखते हैं।"):t("This ledger is stored on this device.","यह खाता इस डिवाइस पर सहेजा जाता है।")}</p><a href="#import">{t("Import entries","एंट्री आयात करें")}</a><a href="#activity">{t("Export CSV from Activity","लेनदेन से CSV निकालें")}</a></>}
-    {section==="help"&&<><p>BachatCopilot · {t("Personal finance workspace","निजी वित्त कार्यक्षेत्र")}</p><a href="#help">{t("Keyboard shortcuts","कीबोर्ड शॉर्टकट")}</a><a href="#voice">{t("Voice entry guide","आवाज़ एंट्री मार्गदर्शिका")}</a></>}
-    </section></div></div></div>;
-}
-
 export function LedgerDirectory({type,entries,month,t,hi}) {
   const [query,setQuery]=useState("");
   const [selected,setSelected]=useState("");
