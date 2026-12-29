@@ -4,6 +4,7 @@ import {api,categories,hiCategories,decimal,Icon,money,localDay} from "./ui";
 import {availableCategories,initialCatalog} from "./workspace-catalog";
 import FeatureHelp from "./feature-help";
 import Voice from "./voice";
+import {SampleText,sampleBankSMS} from "./sample-documents";
 import ShareTracker from "./share-tracker";
 import {trackShares} from "./share-state.mjs";
 
@@ -297,6 +298,8 @@ export function QuickLog({catalog=initialCatalog,t,hi,close,save,mode,openAccess
             {similar&&kind==="expense"&&<label><input type="checkbox" checked={duplicateApproved} onChange={event=>setDuplicateApproved(event.target.checked)}/>{t(`Keep a separate entry from ${similar.merchant} · ${money(similar.amount_paise)} · ${similar.date}`,`${similar.merchant} · ${money(similar.amount_paise)} · ${similar.date} से अलग एंट्री रखें`)}</label>}
             {remaining.length>0&&<p role="status">{t(`${remaining.length} more to review`,`${remaining.length} और जाँचें`)}</p>}
           </>}
+          {method==="sms"&&<SampleText title={t("Preview sample bank SMS","नमूना बैंक SMS देखें")} text={sampleBankSMS}
+            action={t("Use sample SMS","नमूना SMS इस्तेमाल करें")} disabled={busy} onUse={()=>{setText(sampleBankSMS);setError("");}}/>}
           {error&&<p role="alert">{error}</p>}
           <div className="actions phase-capture-actions">
             <button type="button" onClick={()=>choose(draft?.origin||null)}>{t("Back","वापस")}</button>
@@ -313,13 +316,21 @@ export function Split({groupId,entries,t,initialExpense="",initialDraft,splits,u
   const [view,setView]=useState(()=>initialDraft?.tracked || splits.some(split=>split.expenseId===initialExpense)?"tracked":"calculate");
   const [payer,setPayer]=useState("");
   const tracking=useRef(false);
+  const breakdown=useRef(null);
   const [id,setId]=useState(initialExpense);
+  const [total,setTotal]=useState(initialDraft?.amount || "");
   const [custom,setCustom]=useState(false);
   const [people,setPeople]=useState(()=>initialDraft?.members?initialDraft.members.map(name=>({name,amount:""})):Array.from({length:initialDraft?.people || 2},()=>({name:"",amount:""})));
   const [result,setResult]=useState(null);
   const [status,setStatus]=useState("");
   const [busy,setBusy]=useState(false);
   const [copied,setCopied]=useState(false);
+  useEffect(()=>{
+    if(result && breakdown.current){
+      breakdown.current.focus({preventScroll:true});
+      breakdown.current.scrollIntoView({block:"nearest"});
+    }
+  },[result]);
   const current=entries.find(e=>e.id===id);
   function update(i,key,value){setPeople(people.map((p,j)=>i===j?{...p,[key]:value}:p))}
   function clear(){setResult(null);setPayer("");setStatus("");setCopied(false)}
@@ -356,8 +367,17 @@ export function Split({groupId,entries,t,initialExpense="",initialDraft,splits,u
     <button type="button" aria-pressed={view==="tracked"} onClick={()=>setView("tracked")}>{t("Who owes me","मुझे कौन देगा")}</button>
   </div>
   <div hidden={view!=="calculate"}><div className={result ? "bento-grid tool-grid" : "single-tool"}><form className="card form-card split-form" onChange={clear} onSubmit={calculate}><fieldset disabled={busy}><h2>{t("Bill details","बिल विवरण")}</h2>
+    <SampleText title={t("Preview sample split","नमूना बँटवारा देखें")}
+      text={t("Lakeview Cafe · ₹960.01 split evenly between Asha, Riya and Dev.","लेकव्यू कैफ़े · ₹960.01 आशा, रिया और देव के बीच बराबर बाँटें।")}
+      action={t("Use sample split","नमूना बँटवारा इस्तेमाल करें")} onUse={()=>{
+        clear();
+        setId("");
+        setTotal("960.01");
+        setCustom(false);
+        setPeople(["Asha","Riya","Dev"].map(name=>({name,amount:""})));
+      }}/>
     <div className="pair bill-source"><label>{t("Expense","खर्च")}<select value={id} onChange={e=>setId(e.target.value)}><option value="">{t("Custom bill","नया बिल")}</option>{entries.slice().reverse().map(row=><option value={row.id} key={row.id}>{row.merchant} · {money(row.amount_paise)} · {row.date}</option>)}</select></label>
-    {!current&&<label>{t("Bill total (₹)","बिल की राशि (₹)")}<input required type="number" name="total" defaultValue={initialDraft?.amount || ""} min=".01" step=".01" placeholder="0.00"/></label>}</div>
+    {!current&&<label>{t("Bill total (₹)","बिल की राशि (₹)")}<input required type="number" name="total" value={total} onChange={event=>setTotal(event.target.value)} min=".01" step=".01" placeholder="0.00"/></label>}</div>
     <label>{t("Split method","बाँटने का तरीका")}</label><div className="segments">{[false,true].map(mode=><button key={String(mode)} type="button" aria-pressed={mode===custom} onClick={()=>{clear();setCustom(mode)}}>{mode?t("Custom shares","अलग हिस्से"):t("Even split","बराबर हिस्से")}</button>)}</div>
     <div className="split-people">{people.map((p,i)=><div className="person-row" key={i}><input required aria-label={t("Person","व्यक्ति")+" "+(i+1)} placeholder={t("Person","व्यक्ति")+" "+(i+1)} value={p.name} maxLength={100} onChange={e=>update(i,"name",e.target.value)}/>{custom&&<input required type="number" min="0" step=".01" aria-label={t("Share in rupees","हिस्सा रुपये में")+" "+(i+1)} placeholder="₹" value={p.amount} onChange={e=>update(i,"amount",e.target.value)}/>}
     {people.length>2&&<button type="button" aria-label={t("Remove person","व्यक्ति हटाएँ")+" "+(i+1)} onClick={()=>{clear();setPeople(people.filter((_,j)=>j!==i))}}>×</button>}</div>)}</div>
@@ -367,7 +387,7 @@ export function Split({groupId,entries,t,initialExpense="",initialDraft,splits,u
     </div></details>
     <div className="actions"><button type="button" disabled={people.length>=50} onClick={()=>{clear();setPeople([...people,{name:"",amount:""}])}}><Icon name="plus"/>{t("Add person","व्यक्ति जोड़ें")}</button><button className="primary">{t("Calculate shares","हिस्से निकालें")}</button></div>
     {!result&&status&&<p role="alert">{status}</p>}</fieldset></form>
-    {result&&<section className="card form-card split-result" aria-live="polite"><div className="card-heading"><span className="iconbox blue"><Icon name="split"/></span><h2>{t("Per-person breakdown","प्रति व्यक्ति हिस्सा")}</h2><strong className="pill blue">{money(result.total_paise)}</strong></div><div className="share-grid">{result.people.map(p=><div className="share-card" key={p.name}><div className="transaction"><strong>{p.name}</strong><b>{money(p.amount_paise)}</b></div>{p.upi&&<div className="upi-payment"><img src={p.upi.qr} alt={t("UPI QR for ","UPI QR · ")+p.name+" · "+money(p.amount_paise)} width="144" height="144"/><a href={p.upi.uri}>{t("Open in UPI app","UPI ऐप में खोलें")}</a></div>}</div>)}</div>
+    {result&&<section ref={breakdown} tabIndex={-1} className="card form-card split-result" aria-label={t("Per-person breakdown","प्रति व्यक्ति हिस्सा")} aria-live="polite"><div className="card-heading"><span className="iconbox blue"><Icon name="split"/></span><h2>{t("Per-person breakdown","प्रति व्यक्ति हिस्सा")}</h2><strong className="pill blue">{money(result.total_paise)}</strong></div><div className="share-grid">{result.people.map(p=><div className="share-card" key={p.name}><div className="transaction"><strong>{p.name}</strong><b>{money(p.amount_paise)}</b></div>{p.upi&&<div className="upi-payment"><img src={p.upi.qr} alt={t("UPI QR for ","UPI QR · ")+p.name+" · "+money(p.amount_paise)} width="144" height="144"/><a href={p.upi.uri}>{t("Open in UPI app","UPI ऐप में खोलें")}</a></div>}</div>)}</div>
     {alreadyTracked ? <button type="button" onClick={()=>setView("tracked")}>{t("View tracked shares","सहेजे हुए हिस्से देखें")}</button>
       : <fieldset disabled={busy}><label>{t("I paid the bill. My share is","मैंने बिल चुकाया। मेरा हिस्सा है")}
         <select value={payer} onChange={event=>setPayer(event.target.value)}><option value="">{t("Choose yourself","अपना नाम चुनें")}</option>

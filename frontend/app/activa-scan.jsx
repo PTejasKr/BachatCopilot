@@ -11,6 +11,7 @@ import BillReview from "./bill-review";
 import ScanSummary from "./scan-summary";
 import VisualBillXray from "./visual-bill-xray";
 import SpokenQuote from "./spoken-quote";
+import sampleStyles from "./sample-preview.module.css";
 
 const money = (paise) => paise == null ? "Unread" : formatMoney(paise);
 
@@ -167,7 +168,7 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
       onCounterOffer={ready && !original ? showCounterOffer : undefined}/>
     : null;
   return (
-    <div className={ready && !original ? "bento-grid live-workspace" : "live-workspace"}>
+    <div className={ready && !original ? "bento-grid live-workspace" : "live-workspace "+sampleStyles.workspace}>
       <section className="panel live-panel">
         {ready&&paidInvoice&&onReviewedReceipt&&scan.document.printed_total_paise>0&&
           <button type="button" onClick={preparePurchase}>{t("Review as a purchase entry","खरीद की एंट्री जाँचें")}</button>}
@@ -183,10 +184,11 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
         <small>{access().mode === "demo" ? t("Instant Demo uses sample quotes.","इंस्टेंट डेमो में नमूना अनुमान हैं।") : t("Live uploads go to Sarvam Document AI, which documents a 45-day default retention period. Use a PDF of up to three pages or a JPEG/PNG.","लाइव अपलोड Sarvam Document AI को भेजे जाते हैं। इसकी डिफ़ॉल्ट संग्रह अवधि 45 दिन है। अधिकतम तीन पन्नों का PDF या JPEG/PNG चुनें।")}</small>
         {!original && <details className="bill-samples"><summary>{t("Try a sample","नमूना आज़माएँ")}</summary><div className="live-controls" onClick={event=>{
           if (!event.target.closest("button")) return;
-          const picker=event.currentTarget.closest("details");
+          const picker=event.currentTarget.closest(".bill-samples");
           picker.open=false;
           picker.querySelector("summary").focus();
         }}>
+          {children(<>
           <button type="button" disabled={pending || scan?.status === "processing"} onClick={() => submit(true)}>{t("Run Activa sample scan","Activa नमूना स्कैन करें")}</button>
           <button type="button" disabled={pending || scan?.status === "processing"} onClick={async () => {
             onStart();
@@ -199,10 +201,10 @@ export default function ActivaScan({ honda, onStart, showResult, record, saveHis
             catch (e) { setError(e.message); }
             finally { setPending(false); }
           }}>{t("Activa · recorded live scan","Activa · लाइव स्कैन की रिकॉर्डिंग")}</button>
-          {children}
+          </>)}
         </div></details>}
         {showResult && error && <p role="alert">{error}</p>}
-        {showResult && (pending || scan?.status === "processing") && <p role="status">{t("Reading and checking the estimate…","अनुमान पढ़ और जाँच रहे हैं…")}</p>}
+        {showResult && (pending || scan?.status === "processing") && <p role="status">{paidInvoice||original?t("Checking the invoice…","बिल जाँच रहे हैं…"):t("Reading and checking the estimate…","अनुमान पढ़ और जाँच रहे हैं…")}</p>}
         {showResult && scan?.status === "failed" && <p role="alert">{scan.message}</p>}
         {showResult && scan?.mode && <p><strong>{{ live: "Live Sarvam scan", live_replay: "Replay of a live Sarvam scan", offline_fixture: "Offline sample scan" }[scan.mode]}</strong></p>}
         {ready && scan.mode !== "live_replay" && <button type="button" onClick={() => setEditing(true)}>

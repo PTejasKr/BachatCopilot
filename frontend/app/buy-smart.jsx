@@ -1,29 +1,48 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Voice from "./voice";
 import { api, decimal, money } from "./ui";
 import { compareOffers, purchaseLink } from "./buy-smart-state.mjs";
 import { priceInPaise } from "./money-state.mjs";
+import {SampleText,sampleShopQuote} from "./sample-documents";
 
 const blankOffer = {
   seller: "", kind: "online", url: "", model: "", variant: "", condition: "",
   price: "", delivery: "", stock: "unknown", warranty: "", retail: null,
 };
+const sampleTarget = {model:"EP-T2510NBNGIN",variant:"Black, adapter only",condition:"new",location:"Bengaluru",budget:"1000"};
+const sampleOffer = {...blankOffer,kind:"local",seller:"Sample Tech Corner",model:sampleTarget.model,variant:sampleTarget.variant,
+  condition:"new",price:"749",delivery:"0",stock:"confirmed",warranty:"6 months"};
 
-export default function BuySmart({ t, mode, initialLink, openAccess }) {
+export default function BuySmart({ t, mode, initialLink, initialSample, openAccess }) {
   const offerHeading = useRef(null);
+  const quoteBox = useRef(null);
   const [link, setLink] = useState(initialLink || "");
-  const [target, setTarget] = useState({ model: "", variant: "", condition: "new", location: "", budget: "" });
-  const [draft, setDraft] = useState({ ...blankOffer, url: initialLink || "" });
+  const [target, setTarget] = useState(initialSample?sampleTarget:{ model: "", variant: "", condition: "new", location: "", budget: "" });
+  const [draft, setDraft] = useState(initialSample?sampleOffer:{ ...blankOffer, url: initialLink || "" });
   const [offers, setOffers] = useState([]);
   const [editing, setEditing] = useState(null);
-  const [quote, setQuote] = useState("");
+  const [quote, setQuote] = useState(initialSample?sampleShopQuote:"");
   const [excerpts, setExcerpts] = useState(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const previousLink = useRef(initialLink);
+  useEffect(() => {
+    // A second link can arrive from chat while the comparison stays open.
+    if (busy || previousLink.current === initialLink) return;
+    previousLink.current = initialLink;
+    if (!initialLink) return;
+    setLink(initialLink);
+    setEditing(null);
+    setDraft({...blankOffer, url: purchaseLink(initialLink) || ""});
+    setNotice("");
+    setQuote("");
+    setExcerpts(null);
+    setError("");
+  }, [initialLink, busy]);
   const budget = priceInPaise(target.budget);
   const result = compareOffers(target, offers);
   const safeLink = purchaseLink(link);
@@ -46,6 +65,7 @@ export default function BuySmart({ t, mode, initialLink, openAccess }) {
 
   function updateDraft(field, value) {
     setDraft(previous => ({ ...previous, [field]: value,
+      ...(field === "kind" && value === "local" ? {url: ""} : {}),
       retail: ["seller", "price", "url", "kind"].includes(field) ? null : previous.retail }));
   }
 
@@ -57,8 +77,12 @@ export default function BuySmart({ t, mode, initialLink, openAccess }) {
       setError(t("Paste a full HTTPS product link.", "पूरा HTTPS प्रोडक्ट लिंक पेस्ट करें।"));
       return;
     }
-    setEditing(null);
-    setDraft({ ...blankOffer, url: safeLink });
+    if (safeLink !== draft.url) {
+      setEditing(null);
+      setDraft({ ...blankOffer, url: safeLink });
+      setQuote("");
+      setExcerpts(null);
+    }
     setBusy("lookup");
     try {
       const response = await api("buy-smart/listing", { url: safeLink });
@@ -68,10 +92,14 @@ export default function BuySmart({ t, mode, initialLink, openAccess }) {
           stock: offer.stock, retail: offer });
         setNotice(t("Flipkart price loaded. Confirm the variant, availability and delivery before comparing.",
           "Flipkart की कीमत मिल गई। तुलना से पहले वेरिएंट, उपलब्धता और डिलीवरी की पुष्टि करें।"));
-      } else {
-        setNotice(t("Live prices are unavailable for this link. Open the listing and add its price or a shop quote below.",
-          "इस लिंक की लाइव कीमत उपलब्ध नहीं है। लिस्टिंग खोलकर कीमत या दुकान का कोट नीचे जोड़ें।"));
-      }
+      } else if (response.status === "unconfigured") {
+        setNotice(t("Flipkart price lookup isn’t connected. Open the listing and copy the price.",
+          "Flipkart की कीमत सेवा कनेक्ट नहीं है। लिस्टिंग खोलकर कीमत कॉपी करें।"));
+      } else if (response.status === "unsupported") {
+        setNotice(t("Automatic lookup needs a Flipkart product link with a pid. You can still compare this listing manually.",
+          "ऑटोमैटिक जाँच के लिए pid वाला Flipkart प्रोडक्ट लिंक चाहिए। आप इस लिस्टिंग की कीमत खुद दर्ज कर सकते हैं।"));
+      } else setNotice(t("Couldn’t verify this price. Open the listing to check it.",
+        "कीमत की पुष्टि नहीं हो पाई। लिस्टिंग खोलकर जाँचें।"));
     } catch {
       setNotice(t("The price service is unavailable. You can still enter offers below.", "कीमत सेवा उपलब्ध नहीं है। आप नीचे ऑफ़र दर्ज कर सकते हैं।"));
     } finally {
@@ -129,6 +157,7 @@ export default function BuySmart({ t, mode, initialLink, openAccess }) {
   }
 
   function resetOffer() {
+    setNotice("");
     setEditing(null);
     setDraft(blankOffer);
     setQuote("");
@@ -137,6 +166,7 @@ export default function BuySmart({ t, mode, initialLink, openAccess }) {
   }
 
   function editOffer(id) {
+    setNotice("");
     const offer = offers.find(item => item.id === id);
     setEditing(offer.id);
     setQuote("");
@@ -159,13 +189,20 @@ export default function BuySmart({ t, mode, initialLink, openAccess }) {
   return <div className="buy-smart">
     <section className="panel">
       <form onSubmit={lookup}>
-        {field(t("Product link", "प्रोडक्ट लिंक"), link, setLink, { type: "url", maxLength: 2048, disabled: Boolean(busy) })}
+        {field(t("Product link", "प्रोडक्ट लिंक"), link, value=>{setLink(value);setNotice("");setError("")}, { type: "url", maxLength: 2048, disabled: Boolean(busy) })}
         <div className="actions">
           <button className="primary" disabled={Boolean(busy) || !link.trim()}>{busy === "lookup" ? t("Checking…", "जाँच जारी है…") : t("Check listing", "लिस्टिंग जाँचें")}</button>
           {safeLink && <a href={safeLink} target="_blank" rel="noopener noreferrer">{t("Open listing", "लिस्टिंग खोलें")}</a>}
         </div>
       </form>
       {notice && <p role="status">{notice}</p>}
+      {notice && !draft.retail && <div className="actions">
+        {mode !== "demo" && <button type="button" onClick={()=>{
+          quoteBox.current.open=true;
+          quoteBox.current.querySelector("textarea").focus();
+        }}>{t("Paste price for Sarvam","Sarvam के लिए कीमत पेस्ट करें")}</button>}
+        <button type="button" onClick={()=>offerHeading.current.focus()}>{t("Enter offer manually","ऑफ़र खुद भरें")}</button>
+      </div>}
       <div className="pair">
         {field(t("Target model or SKU", "मॉडल या SKU"), target.model, value => targetField("model", value), {maxLength: 100})}
         {field(t("Target variant and bundle", "वेरिएंट और बंडल"), target.variant, value => targetField("variant", value), {maxLength: 120, placeholder: t("e.g. Black, adapter only", "जैसे काला, केवल अडैप्टर")})}
@@ -181,12 +218,23 @@ export default function BuySmart({ t, mode, initialLink, openAccess }) {
     <section className="panel">
       <h3 ref={offerHeading} tabIndex={-1}>{editing ? t("Edit offer", "ऑफ़र बदलें") : t("Add an offer", "ऑफ़र जोड़ें")}</h3>
       <p>{t("Use the payable item price after tax. Leave out cashback, exchange and card-only deals. Use 0 for free delivery or pickup.", "टैक्स सहित देय कीमत डालें। कैशबैक, एक्सचेंज और कार्ड ऑफ़र छोड़ दें। मुफ्त डिलीवरी या पिकअप के लिए 0 डालें।")}</p>
-      <details>
+      <SampleText title={t("Preview sample shop quote","नमूना दुकान कोट देखें")} text={sampleShopQuote}
+        action={t("Use sample quote","नमूना कोट इस्तेमाल करें")} disabled={Boolean(busy)} onUse={()=>{
+          if(!offers.length) setTarget(sampleTarget);
+          setLink("");
+          setDraft({...sampleOffer,stock:offers.length?"unknown":"confirmed"});
+          setEditing(null);
+          setQuote(sampleShopQuote);
+          setExcerpts(null);
+          setError("");
+          setNotice(t("Sample offer ready to review.","नमूना ऑफ़र जाँच के लिए तैयार है।"));
+        }}/>
+      <details ref={quoteBox}>
         <summary>{t("Paste or record a shop quote", "दुकान का कोट पेस्ट करें या रिकॉर्ड करें")}</summary>
         <label>{t("Redacted quote text", "निजी जानकारी हटाकर कोट लिखें")}
           <textarea rows={3} maxLength={2000} value={quote} disabled={Boolean(busy)} onChange={event => { setQuote(event.target.value); setExcerpts(null); }} />
         </label>
-        {mode !== "demo" && <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
+        {mode !== "demo" && <label className="buy-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
           {t("I have permission to send this recording to Sarvam", "मुझे यह रिकॉर्डिंग Sarvam को भेजने की अनुमति है")}
         </label>}
         <Voice purpose="shopping" mode={mode} t={t} canRecord={consent} openAccess={openAccess} disabled={Boolean(busy)}

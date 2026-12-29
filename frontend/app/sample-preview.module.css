@@ -1,0 +1,53 @@
+.workspace:global(.live-workspace):not(:global(.bento-grid)) { max-width: none; }
+.sheet {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--line,#444);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-block: 12px;
+  background: var(--field,#171717);
+  overflow-wrap: anywhere;
+}
+.sheet summary, .sheet > strong {
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.sheet > strong { cursor: auto; }
+.sheet[open] summary { margin-bottom: 10px; }
+.sheet .row, .sheet .total, .sheet .tools {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line,#444);
+  justify-content: space-between;
+  font-size: .88rem;
+}
+.sheet .row span { min-width: 0; }
+.sheet .row b, .sheet .total b { flex: none; font-variant-numeric: tabular-nums; }
+.sheet .row small { display: block; margin-top: 3px; color: var(--muted,#bebebe); }
+.sheet .total { font-weight: 650; border: 0; }
+.sheet .tools { flex-wrap: wrap; align-items: center; border: 0; padding-bottom: 0; }
+.sheet .tools a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.sheet .tools :is(a,button) { display: inline-flex; align-items: center; min-height: 40px; }
+.sheet .message { font-size: .87rem; line-height: 1.55; margin: 8px 0; }
+a.proof { display: block; width: min(100%, 320px); margin: 12px auto; border-radius: 10px; height: auto; }
+.proof img { display: block; width: 100%; height: auto; border-radius: inherit; }
+.case { flex: 1 1 100%; min-width: 0; }
+.case + .case { border-top: 1px solid var(--line,#444); padding-top: 10px; }
+.buttons { display:flex; align-items:center; flex-wrap: wrap; gap: 8px; }
+.buttons button { max-width: 100%; white-space: normal; }
+.case .sheet { margin-block: 0 8px; }
+.invoice {margin:14px 0;border:1px solid var(--line);background:var(--field);border-radius:14px;padding:12px}
+.sampleBar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.invoice .peek {display:flex;align-items:center;gap:12px;text-align:start;padding:0;border:none;background:transparent;color:var(--text);font-size:.93rem}
+.peek img {width:52px;height:auto;border-radius:4px}
+.peek small {display:block;color:var(--muted);font-weight:400;margin:3px 0}
+.peek span span,.invoicePage {font-size:.8rem;text-decoration:underline;text-underline-offset:3px}
+.invoicePage {display:block;text-align:center;color:inherit;margin-top:14px}
+.invoicePage img {display:block;width:min(100%,510px);height:auto;margin:0 auto 10px;border-radius:6px}
+@media(max-width:480px){.sampleBar>button:not(.peek){width:100%;min-height:44px}}

@@ -6,6 +6,7 @@ import { money } from "./ui";
 import preview from "../generated/demos.json";
 import ActivaScan from "./activa-scan";
 import {TranslateText} from "./translate";
+import {SampleDocument} from "./sample-documents";
 
 const honda = preview.corpus.find((reference) => reference.id === "honda-grip-type2");
 
@@ -35,8 +36,11 @@ export default function BillCheck({record, saveHistory, locale, target, t, initi
         quoteText={initialDraft?.intent === "spoken" ? initialDraft.text : ""}
         stagedPayment={initialDraft?.intent === "payment" ? initialDraft : null}
         openAccess={openAccess} initialReplay={initialReplay} honda={honda} onStart={()=>openDemo(null)} showResult={index===null} record={record} saveHistory={saveHistory} locale={locale} target={target} t={t}>
-        {preview.demos.map(({ document }, i) => (
-          <button key={document.id} type="button" aria-pressed={i === index} onClick={() => openDemo(i)}>{document.title} · {t("sample","नमूना")}</button>
+        {scanActions=>preview.demos.map(({ document }, i) => (
+          <SampleDocument key={document.id} doc={document} t={t}>
+            {document.id==="activa-service"&&scanActions}
+            <button type="button" aria-pressed={i === index} onClick={() => openDemo(i)}>{document.title} · {t("sample","नमूना")}</button>
+          </SampleDocument>
         ))}
       </ActivaScan>
       {analysis&&<div className="bento-grid xray-grid bill-sample-result">

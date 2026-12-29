@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Voice from "./voice";
 import { inspectInput } from "./universal-input-state.mjs";
+import styles from "./sample-preview.module.css";
+import {SampleScreenshot,SampleText,loadSampleInvoice,loadSamplePayment,sampleBankSMS,samplePaymentImage} from "./sample-documents";
 
 const fileTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 
@@ -13,6 +15,12 @@ export default function UniversalInput({ t, mode, openAccess, onRoute, initialMo
   const [review, setReview] = useState(null);
   const [error, setError] = useState("");
   const [preparing, setPreparing] = useState(false);
+  const [sampleFile,setSampleFile] = useState(null);
+  const [expanded,setExpanded] = useState(false);
+  const choices = useRef(null);
+  useEffect(() => {
+    if (review) choices.current?.focus();
+  }, [review]);
   const labels = {
     expense: t("Log an expense", "खर्च दर्ज करें"),
     sms: t("Review as an expense", "खर्च की तरह जाँचें"),
@@ -28,6 +36,8 @@ export default function UniversalInput({ t, mode, openAccess, onRoute, initialMo
   };
 
   async function pickFile(selected) {
+    setSampleFile(null);
+    setExpanded(false);
     setReview(null);
     setFile(null);
     if (selected && (!fileTypes.includes(selected.type) || !selected.size || selected.size > 5 * 1024 * 1024)) {
@@ -55,11 +65,23 @@ export default function UniversalInput({ t, mode, openAccess, onRoute, initialMo
     } finally {setPreparing(false);}
   }
 
+  async function attachSample(){
+    setPreparing(true);
+    clearReview();
+    try {
+      const sample=await loadSampleInvoice();
+      await pickFile(sample);
+      setSampleFile(sample);
+    } catch {
+      setError(t("Couldn’t load the sample. Try again.","नमूना लोड नहीं हुआ। फिर कोशिश करें।"));
+    } finally {setPreparing(false);}
+  }
+
   function inspect(event) {
     event.preventDefault();
     clearReview();
     if (file) {
-      setReview({ file, choices: file.type === "application/pdf" ? ["bill", "invoice"] : ["bill", "invoice", "payment"] });
+      setReview({ file, choices: file===sampleFile ? ["invoice"] : file.type === "application/pdf" ? ["bill", "invoice"] : ["bill", "invoice", "payment"] });
     } else if (text.trim()) {
       setReview(inspectInput(text));
     }
@@ -78,27 +100,58 @@ export default function UniversalInput({ t, mode, openAccess, onRoute, initialMo
     setError("");
   }
 
-  return <section className="panel">
+  return <section className="panel universal-capture">
     <form onSubmit={inspect}>
       {initialMode!=="file"&&<label>{t("Type or paste a request", "लिखें या पेस्ट करें")}
         <textarea rows={4} maxLength={4000} value={text} disabled={Boolean(file)}
           placeholder={t("Split ₹2,400 between 3 people", "₹2,400 को 3 लोगों में बाँटें")}
           onChange={event => { setText(event.target.value); clearReview(); }} />
       </label>}
-      <label className={initialMode==="file"?"receipt-drop":undefined}
+      <div className={initialMode==="file"?"receipt-drop":undefined}
         onDragOver={event=>event.preventDefault()}
         onDrop={event=>{event.preventDefault();if(!preparing)pickFile(event.dataTransfer.files[0]);}}
         onPaste={event=>{const selected=event.clipboardData.files[0];if(selected&&!preparing){event.preventDefault();pickFile(selected);}}}>
-        {initialMode==="file"?t("Choose a receipt, bill or payment screenshot","रसीद, बिल या भुगतान की तस्वीर चुनें"):t("Or choose a redacted bill or payment image", "या निजी जानकारी हटाकर बिल या भुगतान की तस्वीर चुनें")}
-        <input type="file" accept={fileTypes.join(",")} disabled={preparing} onChange={event=>{const selected=event.target.files[0];event.target.value="";pickFile(selected);}} />
-        {initialMode==="file"&&<small>{t("Choose a file, drop it here or paste a screenshot. Up to 5 MB.","फ़ाइल चुनें, यहाँ छोड़ें या स्क्रीनशॉट पेस्ट करें। अधिकतम 5 MB।")}</small>}
-      </label>
-      {file&&<p role="status">{file.name}</p>}
-      {preparing&&<p role="status">{t("Preparing image…","तस्वीर तैयार हो रही है…")}</p>}
+        {file?<span className="attachment-name" role="status">{file.name}</span>:<label>
+          {initialMode==="file"?t("Choose a receipt, bill or payment screenshot","रसीद, बिल या भुगतान की तस्वीर चुनें"):t("Or choose a redacted bill or payment image", "या निजी जानकारी हटाकर बिल या भुगतान की तस्वीर चुनें")}
+          <input type="file" accept={fileTypes.join(",")} disabled={preparing} onChange={event=>{const selected=event.target.files[0];event.target.value="";if(selected)pickFile(selected);}} />
+          {initialMode==="file"&&<small>{t("Drop or paste a file up to 5 MB.","5 MB तक की फ़ाइल छोड़ें या पेस्ट करें।")}</small>}
+        </label>}
+      </div>
+      {initialMode==="file"&&(!file||file===sampleFile)&&<section className={styles.invoice}>
+        <div className={styles.sampleBar}>
+          <button type="button" className={styles.peek} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+            <img src="/sample-invoice.png" alt=""/>
+            <span>{t("Sample invoice","नमूना बिल")}<small>{t("3 items · ₹5,040 · PDF","3 सामान · ₹5,040 · PDF")}</small>
+              <span>{expanded?t("Hide preview","झलक छिपाएँ"):t("Preview invoice","बिल देखें")}</span>
+            </span>
+          </button>
+          {!file&&<button type="button" disabled={preparing} onClick={attachSample}>{t("Attach sample","नमूना जोड़ें")}</button>}
+        </div>
+        {expanded&&<a href="/sample-invoice.pdf" target="_blank" rel="noreferrer" className={styles.invoicePage}>
+          <img src="/sample-invoice.png" alt={t("Paper Trail Supplies. Pencils ₹300, pencil box set ₹1,200, art supplies ₹3,000 and IGST ₹540. Total ₹5,040.","पेपर ट्रेल सप्लाइज़। कुल ₹5,040 जिसमें ₹540 कर शामिल है।")}/>
+          {t("Open full PDF ↗","पूरा PDF खोलें ↗")}
+        </a>}
+      </section>}
+      {preparing&&<p role="status">{t("Preparing file…","फ़ाइल तैयार हो रही है…")}</p>}
       <div className="actions"><button className="primary" disabled={preparing||(!file && !text.trim())}>
         {t("Review input", "इनपुट जाँचें")}
-      </button></div>
+      </button>{file&&<button type="button" onClick={()=>pickFile(null)}>
+        {t("Remove file","फ़ाइल हटाएँ")}
+      </button>}</div>
     </form>
+    {!file&&<details className={styles.sheet}>
+      <summary>{t("Preview sample UPI screenshot","नमूना UPI स्क्रीनशॉट देखें")}</summary>
+      <SampleScreenshot src={samplePaymentImage} label={t("Sample UPI payment confirmation","नमूना UPI भुगतान पुष्टि")}/>
+      <button type="button" disabled={preparing} onClick={async()=>{
+        setPreparing(true);
+        try {await pickFile(await loadSamplePayment());}
+        catch {setError(t("Couldn’t load the sample screenshot.","नमूना स्क्रीनशॉट लोड नहीं हुआ।"));}
+        finally {setPreparing(false);}
+      }}>{t("Attach sample screenshot","नमूना स्क्रीनशॉट जोड़ें")}</button>
+    </details>}
+    {!file&&initialMode!=="file"&&<SampleText title={t("Preview sample bank SMS","नमूना बैंक SMS देखें")}
+      text={sampleBankSMS} action={t("Use sample SMS","नमूना SMS इस्तेमाल करें")} disabled={preparing}
+      onUse={()=>{setText(sampleBankSMS);clearReview();}}/>}
     {mode === "demo" && <p><button type="button" onClick={openAccess}>
       {t("Enable live bill and screenshot scans", "बिल और स्क्रीनशॉट की लाइव स्कैनिंग चालू करें")}
     </button></p>}
@@ -111,15 +164,14 @@ export default function UniversalInput({ t, mode, openAccess, onRoute, initialMo
         onResult={result => { setText(result.transcript.slice(0, 4000)); clearReview(); }} />
     </details>}
     {error && <p role="alert">{error}</p>}
-    {review && <section className="voice-confirm" aria-label={t("Input review", "इनपुट की समीक्षा")}>
-      <strong>{t("Choose where to continue", "आगे जाने का तरीका चुनें")}</strong>
-      {review.file && <p>{review.file.name}</p>}
+    {review && <section className="voice-confirm" ref={choices} tabIndex={-1} aria-label={t("Input review", "इनपुट की समीक्षा")}>
+      <strong>{sampleFile?t("Sample attached. Check the total against ₹5,040.","नमूना जुड़ गया। कुल राशि ₹5,040 से मिलाएँ।"):t("Choose where to continue", "आगे जाने का तरीका चुनें")}</strong>
       {review.link && <>
         <p style={{overflowWrap: "anywhere"}}>{review.link}</p>
       </>}
       <div className="actions">
         {review.choices.map(choice => <button key={choice} type="button"
-          onClick={() => route(choice)}>{labels[choice]}</button>)}
+          onClick={() => route(choice)}>{sampleFile?t("Review sample invoice","नमूना बिल जाँचें"):labels[choice]}</button>)}
         {review.link && <button type="button" onClick={() => route("budget")}>{labels.budget}</button>}
       </div>
       {!review.file && <details>
