@@ -1,5 +1,8 @@
 .workspace-shell.phase-workspace {
   --sidebar-width: 222px;
+  --workspace-card-radius: 24px;
+  --workspace-row-radius: 14px;
+  --workspace-pill-radius: 999px;
   --canvas: #191919;
   --surface: #222222;
   --raised: #303030;
@@ -97,4 +100,57 @@
 }
 @media (max-width: 420px) {
   .phase-entry-grid { grid-template-columns: minmax(0,1fr); }
+}
+
+
+/* Keep cards, rows and controls distinct at the same corner scale. */
+.phase-workspace .workspace-main :is(.card, .panel, .activity-ledger .activity-screen),
+.phase-workspace .workspace-panel :is(.card, .panel) {
+  border-radius: var(--workspace-card-radius);
+}
+.phase-workspace :is(.workspace-main, .workspace-panel) :where(button, select, input:not([type]), input[type="text"], input[type="search"], input[type="date"], input[type="number"], input[type="email"], input[type="password"], input[type="url"]) {
+  border-radius: var(--workspace-pill-radius);
+}
+.phase-workspace :is(.workspace-main, .workspace-panel) textarea {
+  border-radius: var(--workspace-row-radius);
+}
+.phase-workspace :is(.workspace-main, .workspace-panel) .segments {
+  border-radius: var(--workspace-card-radius);
+}
+.phase-workspace :is(.workspace-main, .workspace-panel) .segments > button {
+  border-radius: var(--workspace-pill-radius);
+}
+.phase-workspace :is(.group-row, button.expense-row, button.category-row, .account-settings .settings-row, .sixpence-due-list button, .attention-bill, .phase-categories li a, .ledger-directory li a) {
+  border-radius: var(--workspace-row-radius);
+  padding-inline: 10px;
+}
+.phase-workspace :is(.group-row, button.expense-row, button.category-row, .account-settings .settings-row, .sixpence-due-list button, .attention-bill, .phase-categories li a, .ledger-directory li a):focus-visible {
+  outline-offset: -2px;
+}
+.phase-workspace .activity-day {
+  padding-inline: clamp(8px, 1.25vw, 12px);
+}
+.phase-workspace .activity-day:last-of-type {
+  padding-bottom: 8px;
+}
+.phase-workspace .activity-day h3 {
+  margin: 4px 0;
+  border-radius: var(--workspace-pill-radius);
+}
+.phase-workspace .activity-select-row {
+  border-radius: var(--workspace-row-radius);
+}
+.phase-workspace .activity-select-row:has(input:checked) {
+  background: var(--selected);
+}
+.phase-workspace .workspace-main .txicon {
+  border-radius: 50%;
+}
+.phase-workspace .workspace-panel {
+  border-radius: var(--workspace-card-radius);
+}
+@media (max-width: 740px) {
+  .phase-workspace .workspace-panel {
+    border-radius: var(--workspace-card-radius) var(--workspace-card-radius) 0 0;
+  }
 }
