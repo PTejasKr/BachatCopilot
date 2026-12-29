@@ -14,6 +14,7 @@ from app.sarvam import make_client, request_key
 
 router = APIRouter(prefix="/api")
 Language = Literal["en-IN", "hi-IN", "te-IN", "ta-IN", "mr-IN", "bn-IN"]
+TextLanguage = Language | Literal["kn-IN", "ml-IN", "gu-IN", "pa-IN", "od-IN", "ur-IN"]
 PLACEHOLDER = re.compile(r"\{\{[A-Z_]+\}\}")
 SENTENCE = re.compile(r"(?<=[.!?।॥])\s+")
 cache = OrderedDict()
@@ -22,8 +23,8 @@ cache_lock = Lock()
 
 class Translation(BaseModel):
     text: str = Field(min_length=1, max_length=6000, pattern=r"\S")
-    source_language: Language
-    target_language: Language
+    source_language: TextLanguage
+    target_language: TextLanguage
     mode: Literal["formal", "modern-colloquial", "classic-colloquial", "code-mixed"] = "formal"
     output_script: Literal["fully-native", "roman"] = "fully-native"
     speaker_gender: Literal["Male", "Female"] = "Female"

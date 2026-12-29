@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, SecretStr
-from app.sarvam import request_key, select_key, valid_code
+from app.sarvam import make_client, request_key, select_key, valid_code
 from app.sarvam.payment_evidence import router as payment_router
 from app.sarvam.scans import router as scans_router
 
@@ -51,6 +51,25 @@ def verify_access(body: AccessRequest):
     if not valid_code(body.code.get_secret_value()):
         raise HTTPException(403, "Access code not recognized.")
     return {"verified": True}
+
+
+@app.post("/api/access/check")
+def check_access():
+    """Check the request's credential using the same model as Ask Sarvam."""
+    if not request_key.get():
+        raise HTTPException(401, "Sarvam access is missing or the access code is invalid.")
+    try:
+        result = make_client().chat.completions_v2(
+            model="sarvam-105b", messages=[{"role": "user", "content": "Reply with OK."}],
+            reasoning_effort=None, max_tokens=16, request_options={"max_retries": 0},
+        )
+        # A capped completion may stop before emitting text. Its successful
+        # response still verifies access to the model.
+        if not result.choices or result.choices[0].finish_reason not in {"stop", "length"}:
+            raise ValueError("Unexpected probe response.")
+    except Exception:
+        raise HTTPException(503, "Sarvam couldn’t verify this connection. Check your key or access code and try again.") from None
+    return {"connected": True}
 
 
 @app.get("/health")

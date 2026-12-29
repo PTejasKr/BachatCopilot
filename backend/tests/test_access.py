@@ -19,6 +19,24 @@ def test_verify():
         assert client.post("/api/access/verify", json={"code": code}).status_code == status
 
 
+def test_access_check_requires_provider_success(monkeypatch):
+    from types import SimpleNamespace
+    import bachatcopilot.api as api
+
+    def complete(**_kwargs):
+        if sarvam.request_key.get() == "server-test-key":
+            return SimpleNamespace(choices=[SimpleNamespace(finish_reason="length")])
+        raise ValueError("Provider rejected the key")
+
+    monkeypatch.setattr(api, "make_client", lambda: SimpleNamespace(chat=SimpleNamespace(completions_v2=complete)))
+    assert client.post("/api/access/check", headers={"X-Access-Code": "wrong"}).status_code == 401
+    failed = client.post("/api/access/check", headers={"X-Sarvam-Api-Key": "invalid-test-key"})
+    assert failed.status_code == 503
+    assert "invalid-test-key" not in failed.text
+    connected = client.post("/api/access/check", headers={"X-Access-Code": "test-code"})
+    assert connected.json() == {"connected": True}
+
+
 def test_no_default_access_code_in_development(monkeypatch):
     monkeypatch.delenv("APP_ACCESS_CODE")
     assert client.post("/api/access/verify", json={"code": "bachat-dev"}).status_code == 403
