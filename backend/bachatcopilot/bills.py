@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from datetime import date
 
-from .common import applicable, integer, reliable, unique_ids
+from .common import applicable, integer, ist_today, reliable, unique_ids
 
 
 def rate(amount, basis_points):
@@ -92,7 +92,7 @@ def analyze_bill(doc, corpus, actions=None, *, as_of=None):
     """Pass choices afresh on every call. Grey and untouched items retain their full cost."""
     if doc["domain"] not in {"two_wheeler", "ac", "general"}:
         raise ValueError("Unsupported document category")
-    as_of = as_of or date.today()
+    as_of = as_of or ist_today()
     if actions is None:
         actions = {}
     rows = doc["lines"]

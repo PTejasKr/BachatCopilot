@@ -1,5 +1,6 @@
 """Voice input, read-only assistant proposals and expiring speech streams."""
 
+import io
 import json
 import re
 from datetime import date
@@ -72,11 +73,13 @@ def voice_log(
     content_type = (file.content_type or "").split(";")[0]
     if content_type not in formats:
         raise HTTPException(415, "Use WebM, MP4 or WAV audio.")
-    if not file.size or file.size > 4 * 1024 * 1024:
+    max_audio = 4 * 1024 * 1024
+    payload = file.file.read(max_audio + 1)
+    if not payload or len(payload) > max_audio:
         raise HTTPException(422, "Use a nonempty audio clip under 4 MB.")
     try:
         response = client.speech_to_text.transcribe(
-            file=("voice." + formats[content_type], file.file, content_type),
+            file=("voice." + formats[content_type], io.BytesIO(payload), content_type),
             model="saaras:v4", mode="codemix", keyterms=KEYTERMS, request_options={"max_retries": 0},
         )
     except Exception as exc:

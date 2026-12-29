@@ -25,10 +25,15 @@ def complete(client, name, prompt, properties, max_tokens):
             },
         }},
     )
+    if not getattr(response, "choices", None):
+        raise ValueError("105B returned no choices.")
     choice = response.choices[0]
-    if choice.finish_reason != "stop" or not choice.message.content:
+    if choice.finish_reason != "stop" or not getattr(choice.message, "content", None):
         raise ValueError("105B returned an incomplete response.")
-    result = json.loads(choice.message.content)
+    try:
+        result = json.loads(choice.message.content)
+    except json.JSONDecodeError as exc:
+        raise ValueError("105B returned invalid JSON.") from exc
     if not isinstance(result, dict) or result.keys() != properties.keys():
         raise ValueError("105B returned unexpected fields.")
     return result
@@ -92,7 +97,7 @@ def draft_openers(client):
     return complete(client, "counter_offer_openers",
                     "Draft openings for a service estimate counter-offer. Pick one approved line per language and tone. "
                     "For Hindi/Hinglish, Hindi uses Devanagari and English uses Latin script.",
-                    properties, 256)
+                    properties, 512)
 
 
 def rupees(paise):

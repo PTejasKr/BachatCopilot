@@ -88,6 +88,7 @@ def speak_message(text, language, *, tone="polite"):
     try:
         first = next(stream)
     except Exception as exc:
+        stream.close()
         raise HTTPException(502, "Sarvam voice is unavailable. The message text is ready to share.") from exc
 
     def chunks():

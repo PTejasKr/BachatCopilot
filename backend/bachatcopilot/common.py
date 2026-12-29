@@ -1,11 +1,17 @@
 """Validation shared by normalized extraction fixtures and future API adapters."""
 
 import json
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 REVIEW_CONFIDENCE_BPS = 9000
+IST = ZoneInfo("Asia/Kolkata")
+
+
+def ist_today() -> date:
+    return datetime.now(IST).date()
 
 
 def read_json(path):

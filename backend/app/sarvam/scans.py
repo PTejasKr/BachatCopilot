@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 
 from bachatcopilot.bill_comparison import compare_documents
 from bachatcopilot.bills import analyze_bill
-from bachatcopilot.common import ROOT, load_corpus, read_json
+from bachatcopilot.common import ROOT, ist_today, load_corpus, read_json
 from bachatcopilot.demos import load_demo
 
 from . import make_client
@@ -154,7 +154,7 @@ async def run_scan(scan, client, filename, payload, content_type, language):
             trace["crops"] = "unavailable"
         del payload
         start = time.perf_counter()
-        scan["analysis"] = analyze_bill(bill, [], as_of=date.today())
+        scan["analysis"] = analyze_bill(bill, [], as_of=ist_today())
         trace["checksum_ms"] = elapsed(start)
         if scan["analysis"]["status"] == "ready" and not bill["incomplete"]:
             await assess(scan, client)
@@ -277,7 +277,7 @@ async def submit_scan(
     background_tasks: BackgroundTasks, file: Annotated[UploadFile, File()],
     language: Annotated[Literal["en-IN", "hi-IN"], Form()] = "en-IN",
 ):
-    content_type = file.content_type
+    content_type = (file.content_type or "").split(";")[0].strip().lower()
     if content_type not in {"application/pdf", "image/jpeg", "image/png"}:
         raise HTTPException(415, "Upload a PDF, JPEG or PNG.")
     payload = await file.read(MAX_UPLOAD + 1)
@@ -399,9 +399,12 @@ async def speech(scan_id: str, language: Literal["en-IN", "hi-IN"] = "en-IN",
             if audio.exists():
                 return FileResponse(audio, media_type="audio/mpeg")
         raise HTTPException(503, "Live speech is unavailable. Use the on-screen counter-offer.")
+    script = scan.get("scripts", {}).get(language, {}).get(tone)
+    if not script:
+        raise HTTPException(409, "Counter-offer wording is unavailable for this language or tone.")
     timings = {}
     scan["trace"]["speech"][f"{language}/{tone}"] = timings
-    iterator = stream_audio(client, scan["scripts"][language][tone], language, tone, timings)
+    iterator = stream_audio(client, script, language, tone, timings)
     # Prime one chunk to report upstream failures before committing audio headers.
     def first_chunk():
         return next(iterator, None)
@@ -409,8 +412,10 @@ async def speech(scan_id: str, language: Literal["en-IN", "hi-IN"] = "en-IN",
     try:
         first = await run_in_threadpool(first_chunk)
     except Exception as exc:
+        iterator.close()
         raise HTTPException(502, "Sarvam speech is temporarily unavailable.") from exc
     if first is None:
+        iterator.close()
         raise HTTPException(502, "Sarvam returned no speech.")
 
     def chunks():

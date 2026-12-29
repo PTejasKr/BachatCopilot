@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from bachatcopilot.bill_comparison import normalized_label
+from bachatcopilot.common import ist_today
 from bachatcopilot.evidence_report import render_evidence_report
 from bachatcopilot.finance import Message, parse_sms
 
@@ -35,13 +36,20 @@ PAYMENT_SCHEMA = {
         "reference": {"type": "string", "description": "Full 12-digit UPI reference or bank RRN. Null if redacted or missing."},
     },
 }
-REFERENCE = re.compile(r"\b(?:UPI\s+(?:ref(?:erence)?|RRN)|RRN)(?:\s+(?:no\.?|number))?\s*[:#.-]?\s*([0-9]{12})\b", re.I)
+REFERENCE = re.compile(
+    r"\b(?:UPI(?:\s+(?:ref(?:erence)?|RRN)(?:\s+(?:no\.?|number))?\s*[:#.-]?\s*|/)"
+    r"|(?:RRN|UTR|ref(?:erence)?\s+(?:no\.?|number))\s*[:#.-]?\s*)([0-9]{12})\b",
+    re.I,
+)
 UNSUCCESSFUL_SMS = re.compile(
-    r"\b(?:credited|received|pending|processing|scheduled|requested|refund(?:ed)?|revers(?:ed|al)|failed|declined|"
-    r"will\s+be|would\s+be|not\s+(?:debited|paid|sent)|OTP)\b", re.I,
+    r"(?<![A-Za-z0-9])(?:credited|received|pending|processing|scheduled|requested|refund(?:ed)?|"
+    r"revers(?:ed|al)|rev|rvs|chargeback|cancel(?:led|ed)|on\s+hold|disputed|"
+    r"failed|declined|will\s+be|would\s+be|not\s+(?:debited|paid|sent)|OTP)(?![A-Za-z0-9])",
+    re.I,
 )
 TRANSACTION_DATE = re.compile(
-    r"\b(?:on|dated)\s+(\d{4}-\d{2}-\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{1,2}[- ](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[- ]\d{4})\b",
+    r"\b(?:on|dated)\s+(\d{4}-\d{2}-\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}"
+    r"|\d{1,2}[- ](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*,?[ -]\d{2,4})\b",
     re.I,
 )
 
@@ -65,9 +73,11 @@ def current_invoice(scan_id, revision=None):
 def payment_date(value):
     if not isinstance(value, str):
         return None
-    for pattern in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d-%b-%Y", "%d %b %Y"):
+    cleaned = " ".join(value.replace(",", " ").split())
+    for pattern in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d-%m-%y", "%d/%m/%y",
+                    "%d-%b-%Y", "%d %b %Y", "%d-%b-%y", "%d %b %y", "%d %B %Y"):
         try:
-            return datetime.strptime(value, pattern).date()
+            return datetime.strptime(cleaned, pattern).date()
         except ValueError:
             continue
     return None
@@ -103,7 +113,7 @@ def screenshot_fields(result, annotations, complete):
 
 
 def match_invoice(document, fields, as_of=None):
-    as_of = as_of or date.today()
+    as_of = as_of or ist_today()
     paid_on = fields.get("paid_on")
     invoice_date = payment_date(document.get("document_date"))
     payee = normalized_label(fields.get("payee"))
