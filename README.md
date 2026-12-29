@@ -1,24 +1,64 @@
-<div align="center">
+<p align="center">
+  <img src="frontend/public/bachatcopilot-mark.png" width="96" alt="BachatCopilot logo" />
+</p>
 
-# BachatCopilot
+<h1 align="center">BachatCopilot</h1>
 
-**What you spend. What you keep.**
+<p align="center"><strong>What you spend. What you keep.</strong></p>
 
-Sarvam Year-End Hackathon · Save More Money
+<p align="center">A multilingual money diary built with eight Sarvam products. Capture your spending by voice, question charges before paying, track shared expenses and see what remains in your budget.</p>
 
-[**Open the demo**](https://bachatcopilot-43vn.onrender.com/app?demo=1) · [**Check a bill**](https://bachatcopilot-43vn.onrender.com/judge) · [Watch the product tour](frontend/public/landing/tour.mp4)
+<p align="center">
+  <a href="https://bachatcopilot-43vn.onrender.com/app?demo=1"><strong>Try the app ↗</strong></a> ·
+  <a href="https://bachatcopilot-43vn.onrender.com/judge"><strong>60-second judge demo ↗</strong></a> ·
+  <a href="frontend/public/landing/tour.mp4">Product tour</a> ·
+  <a href="#sarvam-architecture">Sarvam architecture</a>
+</p>
 
-</div>
+<!-- YouTube walkthrough: replace the empty destination when the video is uploaded. -->
+<!-- [Watch the full submission video]() -->
 
-BachatCopilot is a multilingual money diary for Indian households. Speak several expenses in one go, check a handwritten estimate before you pay, or ask how much you can spend today. You review each proposed change before it reaches your ledger.
+<p align="center">
+  <img alt="Document AI" src="https://img.shields.io/badge/Document%20AI-reads%20bills-C66B32?style=flat-square" />
+  <img alt="Prism" src="https://img.shields.io/badge/Prism-classifies%20charges-C66B32?style=flat-square" />
+  <img alt="Sarvam 105B" src="https://img.shields.io/badge/Sarvam%20105B-reasoning-C66B32?style=flat-square" />
+  <img alt="Saaras" src="https://img.shields.io/badge/Saaras-voice%20input-C66B32?style=flat-square" />
+  <img alt="Dictate" src="https://img.shields.io/badge/Dictate-expense%20batches-474A50?style=flat-square" />
+  <img alt="Token Factory" src="https://img.shields.io/badge/Token%20Factory-merchant%20matching-474A50?style=flat-square" />
+  <img alt="Mayura" src="https://img.shields.io/badge/Mayura-translation-474A50?style=flat-square" />
+  <img alt="Bulbul" src="https://img.shields.io/badge/Bulbul-voice%20output-474A50?style=flat-square" />
+</p>
+<p align="center">
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-111111?style=flat-square&logo=nextdotjs" />
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-087EA4?style=flat-square&logo=react&logoColor=white" />
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" />
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" />
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" />
+  <img alt="Public zero-key demo" src="https://img.shields.io/badge/Demo-no%20key%20required-16866B?style=flat-square" />
+</p>
 
-| [Home](https://bachatcopilot-43vn.onrender.com/app?demo=1#dashboard) | [Voice review](https://bachatcopilot-43vn.onrender.com/app?demo=1#voice) | [Ask Sarvam](https://bachatcopilot-43vn.onrender.com/app?demo=1#assistant) |
-| :---: | :---: | :---: |
-| [![Home in the sample workspace](frontend/public/landing/screen-dashboard.webp)](frontend/public/landing/screen-dashboard.webp) | [![Voice review in the sample workspace](frontend/public/landing/screen-voice.webp)](frontend/public/landing/screen-voice.webp) | [![Ask Sarvam in the sample workspace](frontend/public/landing/screen-assistant.webp)](frontend/public/landing/screen-assistant.webp) |
+<p align="center">
+  <a href="https://bachatcopilot-43vn.onrender.com/app?demo=1"><img src="docs/demo/readme/showcase.webp" alt="Five BachatCopilot mobile screens showing receipt capture, voice review, home, Ask Sarvam and UPI split" width="100%" /></a>
+</p>
 
-[Try the samples](#try-the-samples) · [App flow](#app-flow) · [Sarvam architecture](#sarvam-architecture) · [Run locally](#run-locally) · [Verification](#verification)
+<p align="center"><strong>Sarvam Year-End Hackathon · Save More Money</strong></p>
 
-## Try the samples
+## Why BachatCopilot
+
+Money decisions are scattered across handwritten estimates, verbal quotes, UPI alerts and shared payments. A household needs a way to understand those charges, record spending without typing every detail and follow up when an amount changes.
+
+BachatCopilot connects those interactions in a single workspace, with a review step before financial records change.
+
+| Capability | What you can do |
+|---|---|
+| Bill Check | Read a quote, inspect the source of a charge, compare reference prices and draft a counter-offer. |
+| Voice capture | Turn one conversation into reviewed expense drafts, with an optional merchant suggestion. |
+| Ask Sarvam | Ask about spending, inspect proposed actions, choose language and tone, and listen to replies. |
+| Invoice reconciliation | Compare revised bills, check supplied payment evidence and export a redacted report. |
+| Budget and cash flow | Review spending, income, budgets, activity, recurring payments and insights. |
+| UPI and groups | Split bills, track pending shares, prepare reminders and record settlements. |
+
+## Try it in 60 seconds · for judges
 
 Start without an account or API key. The samples use prepared data and recorded results. For a fresh scan or conversation, [connect Sarvam](#live-access-and-storage).
 
@@ -66,20 +106,32 @@ flowchart TD
     M -->|Reduction only| O["Allocate to a savings goal"]
 ~~~
 
-<details>
-<summary><strong>Explore the workspace · seven more mobile screenshots</strong></summary>
+## Screens
 
-| [Receipt](https://bachatcopilot-43vn.onrender.com/app?demo=1#receipt) | [Bank SMS](https://bachatcopilot-43vn.onrender.com/app?demo=1#intake) | [Activity](https://bachatcopilot-43vn.onrender.com/app?demo=1#activity) |
-| :---: | :---: | :---: |
-| [![Receipt in the sample workspace](frontend/public/landing/screen-receipt.webp)](frontend/public/landing/screen-receipt.webp) | [![Bank SMS in the sample workspace](frontend/public/landing/screen-intake.webp)](frontend/public/landing/screen-intake.webp) | [![Activity in the sample workspace](frontend/public/landing/screen-activity.webp)](frontend/public/landing/screen-activity.webp) |
+The screenshots come from the current app's sample workspace. The animated tiles cycle through these actual captures.
 
-| [Budgets](https://bachatcopilot-43vn.onrender.com/app?demo=1#budgets) | [Recurring payments](https://bachatcopilot-43vn.onrender.com/app?demo=1#recurring) | [Insights](https://bachatcopilot-43vn.onrender.com/app?demo=1#insights) |
-| :---: | :---: | :---: |
-| [![Budgets in the sample workspace](frontend/public/landing/screen-budgets.webp)](frontend/public/landing/screen-budgets.webp) | [![Recurring payments in the sample workspace](frontend/public/landing/screen-recurring.webp)](frontend/public/landing/screen-recurring.webp) | [![Insights in the sample workspace](frontend/public/landing/screen-insights.webp)](frontend/public/landing/screen-insights.webp) |
-
-[View the UPI split screen](frontend/public/landing/screen-split.webp) · [Browse all ten screens](https://bachatcopilot-43vn.onrender.com/#screens)
-
-</details>
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-dashboard.webp" width="230" alt="Home in BachatCopilot" /><br/><sub><strong>Home</strong> · See today’s spending and what remains.</sub></td>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-voice.webp" width="230" alt="Voice review in BachatCopilot" /><br/><sub><strong>Voice review</strong> · Confirm amount, merchant and date.</sub></td>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-assistant.webp" width="230" alt="Ask Sarvam in BachatCopilot" /><br/><sub><strong>Ask Sarvam</strong> · Speak or type, then approve changes.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-receipt.webp" width="230" alt="Receipt in BachatCopilot" /><br/><sub><strong>Receipt</strong> · Preview a sample PDF before review.</sub></td>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-intake.webp" width="230" alt="Bank SMS in BachatCopilot" /><br/><sub><strong>Bank SMS</strong> · Extract transaction details.</sub></td>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-activity.webp" width="230" alt="Activity in BachatCopilot" /><br/><sub><strong>Activity</strong> · Inspect individual entries.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-budgets.webp" width="230" alt="Budgets in BachatCopilot" /><br/><sub><strong>Budgets</strong> · Track spending limits.</sub></td>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-recurring.webp" width="230" alt="Recurring in BachatCopilot" /><br/><sub><strong>Recurring</strong> · See scheduled expenses.</sub></td>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-insights.webp" width="230" alt="Insights in BachatCopilot" /><br/><sub><strong>Insights</strong> · Review spending patterns.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/demo/readme/phone-split.webp" width="230" alt="UPI split in BachatCopilot" /><br/><sub><strong>UPI split</strong> · Track everyone’s share.</sub></td>
+    <td align="center" width="33%"><img src="docs/demo/readme/capture.gif" width="230" alt="Capture tour in BachatCopilot" /><br/><sub><strong>Capture tour</strong> · Voice, receipt and SMS.</sub></td>
+    <td align="center" width="33%"><img src="docs/demo/readme/workspace.gif" width="230" alt="Workspace tour in BachatCopilot" /><br/><sub><strong>Workspace tour</strong> · Home, assistant, budgets and UPI.</sub></td>
+  </tr>
+</table>
 
 ## Sarvam architecture
 
