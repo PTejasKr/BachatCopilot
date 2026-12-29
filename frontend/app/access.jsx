@@ -28,6 +28,7 @@ export default function AccessGate({app = false, children}) {
     const code = url.searchParams.get("code");
     if (url.searchParams.has("code")) {
       url.searchParams.delete("code");
+      if(app)url.searchParams.set("guest","1");
       history.replaceState(null,"",url.pathname + url.search + url.hash);
       setOpen(true); setChoice("live"); setBusy(true);
       verify(code).catch(e=>setError(e.message)).finally(()=>setBusy(false));

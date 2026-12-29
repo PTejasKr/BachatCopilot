@@ -3,10 +3,7 @@
 .top-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
 .brand { display: flex; align-items: center; color: var(--text); text-decoration: none; font-size: 1.125rem; font-weight: 750; letter-spacing: -.045em; white-space: nowrap; }
 .brand > span:last-child { color: var(--accent); }
-.brandmark { display: flex; align-items: flex-end; justify-content: center; gap: 3px; flex: none; width: 29px; height: 29px; margin-right: 8px; padding-bottom: 7px; background: #a8c6ff; border-radius: 9px; }
-.brandmark i { width: 3px; height: 6px; background: #132344; border-radius: 2px; transform: skew(-12deg); }
-.brandmark i:nth-child(2) { height: 10px; }
-.brandmark i:nth-child(3) { height: 15px; }
+.brandmark { display:block; flex:none; width:29px; height:29px; margin-inline-end:8px; object-fit:contain; }
 .app-nav, .preferences { display: flex; align-items: center; gap: 4px; }
 .app-nav a { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 11px; border-radius: 9px; color: var(--muted); font-size: .8125rem; font-weight: 650; text-decoration: none; }
 .app-nav a:hover { color: var(--text); }

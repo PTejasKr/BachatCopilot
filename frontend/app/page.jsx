@@ -1,5 +1,6 @@
 "use client";
 
+import BrandMark from "./brand-mark";
 import {useRef,useState} from "react";
 import AccessGate from "./access";
 import {access,enter} from "./session";
@@ -45,13 +46,13 @@ const voices = {
 };
 const demo = () => location.assign("/app?demo=1");
 function openBillReplay() {
-  if (access().mode) location.assign("/app#xray-replay");
+  if (access().mode) location.assign("/app?guest=1#xray-replay");
   else enter("demo","","xray-replay");
 }
 const english = value => value;
 
 function Brand() {
-  return <a href="/" className="brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/></span>Bachat<span>Copilot</span></a>;
+  return <a href="/" className="brand"><BrandMark/>Bachat<span>Copilot</span></a>;
 }
 
 function SampleCategories() {
@@ -81,7 +82,7 @@ function PhonePreview({saved}) {
   const budget=saved?lunchSummary:summary;
   const recent=saved?[sampleLunch,recentSampleExpenses[0]]:recentSampleExpenses;
   return <div className="landing-phone-content" aria-label="Sample BachatCopilot overview">
-    <div className="landing-phone-brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/></span><strong>BachatCopilot</strong><span className="landing-phone-chip"><Icon name="plus" size={13}/> Log expense</span></div>
+    <div className="landing-phone-brand"><BrandMark/><strong>BachatCopilot</strong><span className="landing-phone-chip"><Icon name="plus" size={13}/> Log expense</span></div>
     <div className="landing-phone-heading"><div><strong>Overview</strong><small>Sample data</small></div><Icon name="spark" size={19}/></div>
     <div className="landing-phone-balance">
       <b>Available to spend</b>
@@ -276,7 +277,7 @@ export default function Landing() {
           <div><dt>Access Code</dt><dd>Use an invitation for live Sarvam features.</dd></div>
           <div><dt>Bring Your Own Key</dt><dd>Use your Sarvam credits for this browser session.</dd></div>
         </dl>
-        <div className="landing-actions"><button className="landing-primary" type="button" onClick={()=>location.assign("/app?account=signin")}>Sign in <Icon name="arrow" size={17}/></button><button type="button" onClick={demo}>Try instant demo</button></div>
+        <div className="landing-actions"><button className="landing-primary" type="button" onClick={()=>location.assign("/app?account=signin")}>Sign in <Icon name="arrow" size={17}/></button><button type="button" onClick={demo}>Try instant demo</button><a href="/app?account=register">Create account</a></div>
       </section>
     </main>
     <footer className="landing-footer"><Brand/><nav aria-label="Footer navigation">{[...sections,["privacy","Privacy"],["access","Access"]].map(([id,label])=><a key={id} href={"#"+id}>{label}</a>)}</nav><a href="#top">Back to top ↑</a></footer>

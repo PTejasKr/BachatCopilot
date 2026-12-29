@@ -14,12 +14,14 @@ export default function AppPage(){
     let active=true;
     async function initialize(){
       const url=new URL(location.href),saved=access(),intent=url.searchParams.get("account");
-      if(url.searchParams.has("demo")||!intent){
-        if(url.searchParams.has("demo")||!saved.mode||saved.accountId){
-          sessionStorage.setItem(store,JSON.stringify({mode:"demo"}));
-        }
-        if(url.searchParams.has("demo")){
-          sessionStorage.removeItem("bachat.demo.personal.v1");
+      if(intent==="signin"||intent==="register"){
+        setStage(intent);
+        return;
+      }
+      if(url.searchParams.has("demo")||url.searchParams.has("guest")||url.searchParams.has("code")){
+        if(url.searchParams.has("demo"))sessionStorage.removeItem("bachat.demo.personal.v1");
+        if(url.searchParams.has("demo")||!saved.mode){
+          sessionStorage.setItem("bachat.guest.access.v1",JSON.stringify({mode:"demo"}));
         }
         setStage("legacy");
         return;
@@ -28,31 +30,47 @@ export default function AppPage(){
         let user=null;
         try{user=await accountRequest("account/me");}catch(e){if(e.status!==401)throw e;}
         if(!active)return;
-        if(user){
-          const same=saved.accountId===user.id;
-          setProfile(user);setMode(same?saved.mode:"demo");
-          if(!same)sessionStorage.setItem(store,JSON.stringify({mode:"demo",accountId:user.id}));
-          setStage(same&&saved.configured?"workspace":"setup");
-        }else{
-          if(saved.accountId)sessionStorage.removeItem(store);
-          setStage(intent==="register"?"register":"signin");
+        if(user) resume(user,false,true);
+        else{
+          sessionStorage.removeItem(store);
+          setStage("signin");
         }
       }catch(e){if(active){setError(e.status===503?"Email accounts are temporarily unavailable. You can still explore the demo.":e.message);setStage("error");}}
     }
     initialize();
-    function sync(e){if(e.key===changed) location.reload();}
+    function sync(e){
+      if(e.key!==changed)return;
+      sessionStorage.removeItem(store);
+      if(!new URLSearchParams(location.search).has("demo"))location.reload();
+    }
     function restore(e){if(e.persisted)location.reload();}
     window.addEventListener("storage",sync);window.addEventListener("pageshow",restore);
     return ()=>{active=false;window.removeEventListener("storage",sync);window.removeEventListener("pageshow",restore);};
   },[]);
-  function authenticated(user,signup){
-    setProfile(user);setMode("demo");sessionStorage.setItem(store,JSON.stringify({mode:"demo",accountId:user.id,configured:!signup}));
-    localStorage.setItem(changed,String(Date.now()));setStage(signup?"setup":"workspace");
+  function resume(user,signup=false,restoring=false){
+    const saved=access();
+    const same=!signup&&saved.accountId===user.id;
+    const configured=restoring||(!signup&&((same&&saved.configured)||localStorage.getItem("bachat.setup."+user.id)==="done"));
+    const next=same?saved:{mode:"demo",accountId:user.id,configured};
+    sessionStorage.setItem(store,JSON.stringify(next));
+    if(configured&&!restoring)localStorage.setItem("bachat.setup."+user.id,"done");
+    setProfile(user);setMode(next.mode);setStage(configured?"workspace":"setup");
   }
-  function ready(next,value){setEditingAccess(false);sessionStorage.setItem(store,JSON.stringify({mode:next,value,accountId:profile.id,configured:true}));setMode(next);setStage("workspace");}
+  function authenticated(user,signup){
+    history.replaceState(history.state,"","/app"+location.hash);
+    resume(user,signup);
+    localStorage.setItem(changed,String(Date.now()));
+  }
+  function ready(next,value){
+    setEditingAccess(false);
+    sessionStorage.setItem(store,JSON.stringify({mode:next,value,accountId:profile.id,configured:true}));
+    localStorage.setItem("bachat.setup."+profile.id,"done");
+    setMode(next);setStage("workspace");
+  }
   async function exit(){
     if(profile)await accountRequest("logout",{});
-    sessionStorage.removeItem(store);
+    if(profile)sessionStorage.removeItem(store);
+    sessionStorage.removeItem("bachat.guest.access.v1");
     sessionStorage.removeItem("bachat.demo.personal.v1");
     if(profile)localStorage.setItem(changed,String(Date.now()));
     location.replace("/app?account=signin");
@@ -63,5 +81,5 @@ export default function AppPage(){
   if(stage==="error")return <main className="workspace-loading"><p role="alert">{error}</p><button onClick={()=>location.reload()}>Try again</button><button onClick={openDemo}>Explore demo</button></main>;
   if(stage==="legacy")return <AccessGate app>{({mode,start})=><Workspace mode={mode} openAccess={start} logout={logout}/>}</AccessGate>;
   if(stage==="workspace")return <>{error&&<p role="alert">{error}</p>}<Workspace profile={profile} mode={mode} openAccess={()=>{setEditingAccess(true);setStage("setup");}} logout={logout}/></>;
-  return <AccountEntry stage={stage} setStage={setStage} profile={profile} onAuthenticated={authenticated} onReady={ready} onCancel={editingAccess?()=>{setEditingAccess(false);setStage("workspace");}:undefined} onDemo={openDemo}/>;
+  return <AccountEntry stage={stage} setStage={next=>{history.replaceState(history.state,"","/app?account="+next);setStage(next);}} profile={profile} onAuthenticated={authenticated} onReady={ready} onCancel={editingAccess?()=>{setEditingAccess(false);setStage("workspace");}:undefined} onDemo={openDemo}/>;
 }
