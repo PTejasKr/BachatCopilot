@@ -11,6 +11,7 @@ from .sharing import router as sharing_router
 from .buy_smart import router as buy_smart_router
 from .common import load_corpus
 from .assistant import router as assistant_router
+from .merchant_match import router as merchant_match_router
 from .finance import router as finance_router
 from .reminders import router as reminders_router
 from .spoken_quote import router as spoken_quote_router
@@ -25,6 +26,7 @@ app.include_router(payment_router)
 app.include_router(finance_router)
 app.include_router(spoken_quote_router)
 app.include_router(assistant_router)
+app.include_router(merchant_match_router)
 app.include_router(translation_router)
 app.include_router(reminders_router)
 app.include_router(buy_smart_router)

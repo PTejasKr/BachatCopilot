@@ -68,20 +68,62 @@ function ExpenseEditor({catalog=initialCatalog,row,hi,t,save,close}) {
   </form>;
 }
 
+function MerchantMatch({merchant, candidates, mode, t, onUse}) {
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const sample = mode === "demo";
+  if (!merchant.trim() || !candidates.length || candidates.some(name => name.toLowerCase() === merchant.trim().toLowerCase())) return null;
+
+  async function check() {
+    setBusy(true);
+    setError("");
+    try {
+      setResult(await api("ledger/merchant-match",{merchant, candidates, sample}));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="phase-source merchant-match">
+    <h3>{t("Match to a merchant","व्यापारी से मिलाएँ")}</h3>
+    {!result&&<>
+      <small>{sample
+        ? t("Sample match: Swiggy order → Swiggy.","नमूना: Swiggy order → Swiggy।")
+        : t("Checking sends this name and recent merchant names to Sarvam.","जाँच के लिए यह नाम और हाल के व्यापारियों के नाम Sarvam को भेजे जाते हैं।")}</small>
+      <div className="actions"><button type="button" disabled={busy} onClick={check}><Icon name="search"/>{busy?t("Checking…","जाँच रहे हैं…"):t("Check for a match","मिलान जाँचें")}</button></div>
+    </>}
+    {error&&<p role="alert">{error}</p>}
+    {result?.match&&<>
+      <p role="status">{t("Suggested merchant","सुझाया गया व्यापारी")} <strong>{result.match}</strong></p>
+      <div className="actions">
+        <button type="button" onClick={()=>onUse(result.match)}>{t("Use suggested name","सुझाया गया नाम लगाएँ")}</button>
+        <button type="button" onClick={()=>setResult({kept:true})}>{t("Keep original name","मूल नाम रखें")}</button>
+      </div>
+    </>}
+    {result&&!result.match&&<p role="status">{result.kept?t("Original name kept.","मूल नाम रखा गया।"):t("No clear match. You can keep the name you entered.","साफ़ मिलान नहीं मिला। दर्ज नाम रख सकते हैं।")}</p>}
+  </div>;
+}
+
 export function QuickLog({catalog=initialCatalog,t,hi,close,save,mode,openAccess,initialDraft,entries=[],openReceipt,openSplit,inline=false}) {
   const dialog=useRef(null);
   const heading=useRef(null);
   const saving=useRef(false);
   const draftId=useRef(null);
-  const [method,setMethod]=useState(initialDraft?.method||null);
+  const [matchSample] = useState(() => inline && mode === "demo" && typeof window !== "undefined"
+    && new URLSearchParams(window.location.search).get("capture") === "merchant-match");
+  const [method,setMethod]=useState(matchSample ? "manual" : initialDraft?.method||null);
   const [text,setText]=useState(initialDraft?.text||"");
-  const [fields,setFields]=useState({merchant:initialDraft?.merchant||"",amount:initialDraft?.amount||"",category:initialDraft?.category||"Food"});
+  const [fields,setFields]=useState({merchant:matchSample?"Swiggy order":initialDraft?.merchant||"",amount:matchSample?"245.50":initialDraft?.amount||"",category:initialDraft?.category||"Food"});
   const [day,setDay]=useState(()=>initialDraft?.date||localDay());
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [draft,setDraft]=useState(null);
   const [note,setNote]=useState("");
   const [confirmClose,setConfirmClose]=useState(false);
+  const [dictate,setDictate]=useState(() => inline && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("capture") === "dictate");
   const [captureLanguage,setCaptureLanguage]=useState("auto");
   const [remaining,setRemaining]=useState([]);
   const [confirmed,setConfirmed]=useState([]);
@@ -256,7 +298,12 @@ export function QuickLog({catalog=initialCatalog,t,hi,close,save,mode,openAccess
         <label>{t("Spoken language","बोली की भाषा")}<select value={captureLanguage} onChange={event=>setCaptureLanguage(event.target.value)}>
           <option value="auto">{t("Auto detect","अपने आप पहचानें")}</option><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option><option value="ta-IN">தமிழ்</option><option value="te-IN">తెలుగు</option><option value="bn-IN">বাংলা</option><option value="mr-IN">मराठी</option>
         </select></label>
-        <Voice purpose="expense" batch language={captureLanguage} t={t} mode={mode} openAccess={()=>{close();openAccess();}} onResult={result=>review(result,"voice")}/>
+        <div className="segments" role="group" aria-label={t("Voice entry mode","आवाज़ एंट्री मोड")}>
+          <button type="button" aria-pressed={!dictate} onClick={()=>setDictate(false)}>{t("Quick voice entry","आवाज़ से एंट्री")}</button>
+          <button type="button" aria-pressed={dictate} onClick={()=>setDictate(true)}>{t("Dictate multiple expenses","Dictate से कई खर्च")}</button>
+        </div>
+        {dictate&&<p>{t("Record one note up to 30 seconds. Give each purchase an amount, then review every draft before saving the batch.","30 सेकंड में सभी खर्च और उनकी राशि बोलें। सहेजने से पहले हर एंट्री जाँचें।")}</p>}
+        <Voice key={String(dictate)} dictate={dictate} purpose="expense" batch language={captureLanguage} t={t} mode={mode} openAccess={()=>{close();openAccess();}} onResult={result=>review(result,"voice")}/>
         <div className="phase-capture-options">
           <button type="button" onClick={()=>choose("text")}><Icon name="spark"/>{t("Describe an expense","खर्च के बारे में लिखें")}</button>
           <button type="button" onClick={()=>choose("sms")}><Icon name="chat"/>{t("Paste bank SMS","बैंक SMS पेस्ट करें")}</button>
@@ -270,6 +317,7 @@ export function QuickLog({catalog=initialCatalog,t,hi,close,save,mode,openAccess
       </div>}
       {(capture||editor)&&<form onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){event.preventDefault();event.currentTarget.requestSubmit();}}} className="phase-capture-body" onSubmit={submit}>
         <fieldset disabled={busy}>
+          {editor&&(confirmed.length>0||remaining.length>0)&&<p role="status">{t("Reviewing entry","एंट्री जाँचें")} {confirmed.length+1} / {confirmed.length+remaining.length+1}</p>}
           {capture?<label>{method==="sms"?t("UPI or bank message","UPI या बैंक संदेश"):t("What did you pay for?","आपने किसके लिए भुगतान किया?")}
             <textarea name="capture" autoComplete="off" required maxLength={method==="sms"?4000:2000} rows={4} value={text} placeholder={method==="sms"?t("INR 245.50 debited to Swiggy…","Swiggy को INR 245.50 का भुगतान…"):t("₹240 for lunch at Sagar Ratna…","Sagar Ratna में खाने के लिए ₹240…")} onChange={event=>setText(event.target.value)}/>
           </label>:<>
@@ -288,6 +336,11 @@ export function QuickLog({catalog=initialCatalog,t,hi,close,save,mode,openAccess
             <label>{t("Direction","प्रकार")}<select value={kind} onChange={event=>setKind(event.target.value)}><option value="expense">{t("Money out","खर्च")}</option><option value="income">{t("Money in","आय")}</option></select></label>
             <ExpenseFields choices={choices} fields={{...fields,catalogId:choice?.id}} field={(key,value)=>{setDuplicateApproved(false);setFields(previous=>({...previous,[key]:value}));}} day={day}
               setDay={value=>{setDay(value);setDuplicateApproved(false);}} note={note} setNote={setNote} hi={hi} t={t} merchants={merchantHistory} income={kind==="income"}/>
+            {kind==="expense"&&<MerchantMatch key={fields.merchant + ":" + confirmed.length} merchant={fields.merchant}
+              candidates={merchantHistory} mode={mode} t={t} onUse={merchant=>{
+                setDuplicateApproved(false);
+                setFields(previous=>({...previous,merchant}));
+              }}/>}
             {kind==="expense"&&method==="manual"&&!initialDraft?.receipt&&entries.some(row=>row.merchant.toLocaleLowerCase()===fields.merchant.trim().toLocaleLowerCase())&&
               <button type="button" onClick={()=>{const prior=entries.findLast(row=>row.merchant.toLocaleLowerCase()===fields.merchant.trim().toLocaleLowerCase());setFields(previous=>({...previous,category:prior.category,catalogId:prior.catalogId||prior.category}));}}>{t("Use previous merchant category","व्यापारी की पिछली श्रेणी लगाएँ")}</button>}
             <details><summary>{t("Amount calculator","राशि कैलकुलेटर")}</summary><label>{t("Add or subtract INR amounts","रुपये जोड़ें या घटाएँ")}<input inputMode="text" value={calculation} onChange={event=>setCalculation(event.target.value)} placeholder="150 + 35.50"/></label><button type="button" onClick={useCalculation}>{t("Use amount","राशि इस्तेमाल करें")}</button></details>

@@ -138,7 +138,20 @@ def voice_log(
     sample: Annotated[bool, Form()] = False,
     batch: Annotated[bool, Form()] = False,
     language: Annotated[Language | Literal["auto"], Form()] = "auto",
+    engine: Annotated[Literal["saaras", "dictate"], Form()] = "saaras",
 ):
+    use_dictate = engine == "dictate"
+    if use_dictate and purpose != "expense":
+        raise HTTPException(422, "Dictate is available for expense notes.")
+    if use_dictate and sample:
+        rows = [("Chai", 8000, "Food"), ("Lunch", 24000, "Food"), ("Auto", 16000, "Travel")]
+        return {
+            "transcript": "₹80 for chai, ₹240 for lunch, and ₹160 for an auto.",
+            "entries": [CapturedMovement(merchant=name, amount_paise=amount, category=category,
+                                         kind="expense", note="", confidence=1, date=None)
+                        for name, amount, category in rows],
+            "engine": "dictate", "mode": "sample",
+        }
     client = make_client()
     if sample or not client:
         if file and not sample:
@@ -160,18 +173,44 @@ def voice_log(
     if not file.size or file.size > 4 * 1024 * 1024:
         raise HTTPException(422, "Use a nonempty audio clip under 4 MB.")
     try:
-        response = client.speech_to_text.transcribe(
-            file=("voice." + formats[content_type], file.file, content_type),
-            model="saaras:v4", mode="codemix", keyterms=KEYTERMS, request_options={"max_retries": 0},
-            **({"language_code": language} if language != "auto" else {}),
-        )
+        if use_dictate:
+            response = client.dictate.transcribe(
+                file=("note." + formats[content_type], file.file, content_type),
+                language_code="or-IN" if language == "od-IN" else language,
+                output_rules=(
+                    'Return only a JSON array of explicitly stated INR purchases. Each object has '
+                    'merchant (short English label), amount_paise (integer, rupees times 100), '
+                    'and category (Food, Travel, Bills, Auto & Home, Rent, Shopping or Transfers). '
+                    'Ignore summary totals. For ambiguous amounts or income return an empty array.'
+                ),
+                model="dictate-v1", request_options={"max_retries": 0},
+            )
+            transcript = (response.text or response.transcript or "").strip()
+        else:
+            response = client.speech_to_text.transcribe(
+                file=("voice." + formats[content_type], file.file, content_type),
+                model="saaras:v4", mode="codemix", keyterms=KEYTERMS, request_options={"max_retries": 0},
+                **({"language_code": language} if language != "auto" else {}),
+            )
+            transcript = (response.transcript or "").strip()
     except Exception as exc:
         raise HTTPException(502, "Transcription is unavailable. Try again or type instead.") from exc
-    transcript = (response.transcript or "").strip()
     if not transcript or len(transcript) > 2000:
         raise HTTPException(422, "No usable speech was found. Try a shorter, clearer clip.")
     if purpose == "expense":
-        if batch:
+        if use_dictate and response.output:
+            try:
+                items = json.loads(response.output.text)
+                if not isinstance(items, list) or not 1 <= len(items) <= 12:
+                    raise ValueError("Invalid entry count")
+                rows = [CapturedMovement(**item, note="", confidence=1, date=None, kind="expense")
+                        for item in items]
+                amounts = requested_amounts(transcript, unique=False)
+                if amounts and sorted(amounts) == sorted(row.amount_paise for row in rows):
+                    return {"transcript": transcript, "entries": rows, "mode": "live", "engine": "dictate"}
+            except (ValueError, TypeError):
+                pass
+        if batch or use_dictate:
             return reviewed_batch(client,transcript,datetime.now(ZoneInfo("Asia/Kolkata")).date())
         return reviewed_expense_draft(client, transcript)
     return {"transcript": transcript, "expense": None, "mode": "live", "language": getattr(response, "language_code", None)}

@@ -40,7 +40,7 @@ function monitorTurn(stream, stop, silence){
   return meter;
 }
 
-export default function Voice({purpose,onResult,t,disabled,mode,openAccess,canRecord=true,batch=false,children,language="auto"}){
+export default function Voice({purpose,onResult,t,disabled,mode,openAccess,canRecord=true,batch=false,dictate=false,children,language="auto"}){
   const recording=useRef(null);
   const alive=useRef(false);
   const busy=useRef(false);
@@ -63,6 +63,7 @@ export default function Voice({purpose,onResult,t,disabled,mode,openAccess,canRe
     try{
       const body=new FormData();
       body.set("purpose",purpose);
+      if(dictate) body.set("engine","dictate");
       if(batch) body.set("batch","true");
       if(language!=="auto") body.set("language",language);
       if(sample) body.set("sample","true");
@@ -160,8 +161,8 @@ export default function Voice({purpose,onResult,t,disabled,mode,openAccess,canRe
   });
   return <div className="voice-input">
     <div className="voice-buttons"><button type="button" disabled={disabled||phase==="permission"||phase==="upload"||(!demo&&!accessIssue&&!canRecord&&phase!=="recording")} onClick={demo||accessIssue?openAccess:start}>
-      <Icon name="mic"/>{demo?t("Enable voice recording","आवाज़ रिकॉर्डिंग चालू करें"):accessIssue?t("Check voice access","आवाज़ की पहुँच जाँचें"):phase==="recording"?t("Stop recording","रिकॉर्डिंग रोकें"):t("Record for Sarvam","Sarvam के लिए रिकॉर्ड करें")}</button>
-      <button type="button" disabled={disabled||Boolean(phase)} onClick={()=>upload(null,null,true)}>{t("Try voice sample","आवाज़ का नमूना")}</button></div>
+      <Icon name="mic"/>{demo?t("Enable voice recording","आवाज़ रिकॉर्डिंग चालू करें"):accessIssue?t("Check voice access","आवाज़ की पहुँच जाँचें"):phase==="recording"?t("Stop recording","रिकॉर्डिंग रोकें"):dictate?t("Record a Dictate note","Dictate नोट रिकॉर्ड करें"):t("Record for Sarvam","Sarvam के लिए रिकॉर्ड करें")}</button>
+      <button type="button" disabled={disabled||Boolean(phase)} onClick={()=>upload(null,null,true)}>{dictate?t("Try three-expense sample","तीन खर्चों का नमूना"):t("Try voice sample","आवाज़ का नमूना")}</button></div>
     {!demo&&<small>Recording sends your audio to Sarvam when you stop, up to 30 seconds.</small>}
     {demo&&<small>{t("Live transcription requires a Sarvam access code or your own API key.","लाइव ट्रांसक्रिप्शन के लिए Sarvam एक्सेस कोड या आपकी API कुंजी चाहिए।")}</small>}
     {accessMessage&&<p role="alert">{accessMessage}</p>}
