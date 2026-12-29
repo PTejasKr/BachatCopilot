@@ -66,7 +66,7 @@ export default function BudgetSetup({limits,hi,t,save,close,skip}) {
   return <dialog ref={dialog} className="budget-dialog" aria-labelledby="budget-title" onCancel={event => {event.preventDefault(); if (!busy) (skip || close)();}}>
     {!limits && <p className="step-label">{t(`Step ${step} of 2`, `चरण ${step} / 2`)}</p>}
     <h2 id="budget-title">{step === 1 ? t("Set your monthly budget","अपना मासिक बजट तय करें") : t("Category limits","श्रेणी की सीमाएँ")}</h2>
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onChange={() => setError("")}>
       {step === 1 ? <>
         <p>{t("How much do you plan to spend this month?","इस महीने आप कितना खर्च करना चाहते हैं?")}</p>
         <label>{t("Monthly spending limit (₹)","मासिक खर्च सीमा (₹)")}<input required autoFocus inputMode="decimal" placeholder="25000" value={target} onChange={event => {setTarget(event.target.value);setValues(null);}}/></label>

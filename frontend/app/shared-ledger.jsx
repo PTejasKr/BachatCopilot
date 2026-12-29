@@ -5,7 +5,12 @@ import {localDay,money} from "./ui";
 async function call(path,body){
   const response=await fetch("/api/sharing/"+path,{method:body===undefined?"GET":"POST",cache:"no-store",credentials:"same-origin",
     ...(body!==undefined&&{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
-  const data=await response.json();
+  const data=await response.json().catch(()=>null);
+  if(!data){
+    const error=new Error("Sharing is temporarily unavailable. Please refresh and try again.");
+    error.status=response.status;
+    throw error;
+  }
   if(!response.ok){
     const error=new Error(typeof data.detail==="string"?data.detail:"Check the fields and try again.");
     error.status=response.status;throw error;
@@ -77,7 +82,7 @@ export default function SharedLedger({t,workspaceUser}){
     e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
     perform(async()=>select((await call(action==="join"?"join":"groups",body)).id));
   }
-  const name=uid=>detail?.members.find(m=>m.id===uid)?.username;
+  const name=uid=>uid===account?.id?t("You","आप"):detail?.members.find(m=>m.id===uid)?.username;
   return <div className="phase-stack"><header className="workspace-heading"><div><h1>{t("Sharing","साझा खर्च")}</h1>{account&&<small>{account.username}</small>}</div>{account&&!workspaceUser&&<button disabled={busy} onClick={()=>perform(async()=>{await call("logout",{});select("");setAccount(null);setGroups([]);})}>{t("Sign out of sharing","साझा खाते से बाहर निकलें")}</button>}</header>
     {error&&<p role="alert">{error} <button onClick={refresh}>{t("Refresh","फिर देखें")}</button></p>}
     {account===undefined?<p role="status">{t("Loading groups…","समूह लोड हो रहे हैं…")}</p>:!account?<form key={String(register)} className="card group-form" onSubmit={authenticate}>
@@ -92,8 +97,8 @@ export default function SharedLedger({t,workspaceUser}){
       !detail?<p role="status">{t("Opening group…","समूह खुल रहा है…")}</p>:<>
         <header className="workspace-heading"><div><button onClick={()=>select("")}>← {t("Groups","समूह")}</button><h2>{detail.name}</h2></div>{detail.invite&&<details><summary>{t("Invite a member","सदस्य आमंत्रित करें")}</summary><label>{t("Invite code","आमंत्रण कोड")}<input readOnly value={detail.invite} onFocus={e=>e.target.select()}/></label><small>{t("Anyone with this code can join and see group history.","इस कोड वाला व्यक्ति समूह से जुड़कर इतिहास देख सकता है।")}</small></details>}</header>
         <div className="sharing-grid"><section className="card"><h2>{t("Shared bills","साझा बिल")}</h2>{!detail.bills.length&&<p>{t("No shared bills yet.","अभी कोई साझा बिल नहीं है।")}</p>}
-          {detail.bills.map(b=><article className="share-card" key={b.id}><h3>{b.label} · {money(b.amount)}</h3><small>{b.day} · {t("Paid by","भुगतानकर्ता")} {name(b.payer)}</small>{b.shares.filter(s=>s.uid!==b.payer).map(s=><div className="catalog-row" key={s.uid}><span>{name(s.uid)} → {name(b.payer)} · {money(s.amount)} · {s.settled?t("Settled","चुकता"):t("Outstanding","बाकी")}</span>{s.amount>0&&[s.uid,b.payer].includes(account.id)&&<button disabled={busy} onClick={()=>perform(()=>call("groups/"+id+"/bills/"+b.id+"/shares/"+s.uid,{settled:!s.settled}))}>{s.settled?t("Undo settlement","भुगतान पूर्ववत करें"):t("Mark settled","चुकता दर्ज करें")}</button>}</div>)}</article>)}</section>
-          <aside className="card"><h2>{t("Net balances","कुल शेष")}</h2>{detail.members.map(m=>{const n=detail.balances[m.id];return <p key={m.id}>{m.username} · {n===0?t("Settled","चुकता"):money(Math.abs(n))+" "+(n>0?t("to receive","मिलना है"):t("to pay","देना है"))}</p>;})}</aside></div>
+          {detail.bills.map(b=><article className="share-card" key={b.id}><h3>{b.label} · {money(b.amount)}</h3><small>{b.day} · {t("Paid by","भुगतानकर्ता")} {name(b.payer)}</small>{b.shares.filter(s=>s.uid!==b.payer).map(s=><div className="catalog-row" key={s.uid}><span>{name(s.uid)} → {name(b.payer)}<br/><strong>{money(s.amount)}</strong> · {s.settled?t("Settled","चुकता"):t("Outstanding","बाकी")}</span>{s.amount>0&&[s.uid,b.payer].includes(account.id)&&<button disabled={busy} onClick={()=>perform(()=>call("groups/"+id+"/bills/"+b.id+"/shares/"+s.uid,{settled:!s.settled}))}>{s.settled?t("Undo settlement","भुगतान पूर्ववत करें"):t("Mark settled","चुकता दर्ज करें")}</button>}</div>)}</article>)}</section>
+          <aside className="card" aria-live="polite"><h2>{t("Net balances","कुल शेष")}</h2>{detail.members.map(m=>{const n=detail.balances[m.id];return <p key={m.id} className="shared-balance"><span>{name(m.id)}</span><strong>{n===0?t("Settled","चुकता"):money(Math.abs(n))+" "+(n>0?t("to receive","मिलना है"):t("to pay","देना है"))}</strong></p>;})}</aside></div>
         <NewBill key={id} group={detail} user={account} onSave={refresh} t={t}/></>}
     </div>;
 }

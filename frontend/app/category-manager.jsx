@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import {categories,categoryIcons,Icon,money} from "./ui";
+import {categories,categoryIcons,colors,Icon,money} from "./ui";
 import {availableCategories,categoryOf} from "./workspace-catalog";
 
 export default function CategoryManager({catalog,expenses,income,save,t}){
@@ -22,7 +22,7 @@ export default function CategoryManager({catalog,expenses,income,save,t}){
       if(items.some(row=>row.kind===kind&&row.label.toLocaleLowerCase()===label.toLocaleLowerCase())) throw Error(t("A category with that name already exists.","यह नाम पहले से मौजूद है।"));
       return [...items,{id:crypto.randomUUID(),label,parent,kind,root:kind==="income",custom:true}];
     });
-    if(ok)setAdding(false);
+    if(ok){setAdding(false);setQuery(label);setReorder(false);}
   }
   function toggle(id){
     change(items=>{
@@ -53,7 +53,13 @@ export default function CategoryManager({catalog,expenses,income,save,t}){
     <div className="catalog-grid">{groups.map(({root,children})=>{
       const ids=new Set([root.id,...children.map(row=>row.id)]);
       const entries=records.filter(row=>ids.has(categoryOf(row,kind==="income")));
-      return <section className="card catalog-group" key={root.id}><div className="catalog-row"><span className="catalog-icon"><Icon name={categoryIcons[categories.indexOf(root.parent)]||"wallet"}/></span><div><h2>{root.label}</h2><small>{children.length>0&&children.length+" "+t("subcategories","उपश्रेणियाँ")+" · "}{entries.length} {t("entries","एंट्री")}</small></div>{visibility(root)}</div>
+      const index=categories.indexOf(root.parent);
+      return <section className="card catalog-group" key={root.id}><div className="catalog-row">
+        <span className="catalog-icon" style={{"--tint":colors[index]||"#e9dbbc"}}><Icon name={categoryIcons[index]||"wallet"}/></span>
+        <div><h2>{root.label}</h2><small>
+          {children.length>0&&children.length+" "+t(children.length===1?"subcategory":"subcategories","उपश्रेणियाँ")+" · "}
+          {entries.length} {t(entries.length===1?"entry":"entries","एंट्री")}
+        </small></div>{visibility(root)}</div>
       {reorder&&<div className="actions">{[-1,1].map(offset=><button key={offset} disabled={!roots[roots.indexOf(root)+offset]} onClick={()=>move(root.id,offset)}>{offset<0?t("Move earlier","पहले करें"):t("Move later","बाद में करें")}</button>)}</div>}
       <details key={needle?"search":"browse"} open={needle?true:undefined}><summary>{t("Details","विवरण")} · {money(entries.reduce((sum,row)=>sum+row.amount_paise,0))}</summary>
       {children.filter(row=>matches(root)||matches(row)).map(child=><div className="catalog-row" key={child.id}><a href={"#activity?"+new URLSearchParams({catalog:child.id})}>{child.label}</a>{visibility(child)}</div>)}

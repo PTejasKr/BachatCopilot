@@ -125,12 +125,13 @@ export default function Home({data,t,hi,hasBudget,openBudget,onExpense,onIncome,
         {figures.income>0&&<div className="home-income">
           <div className="home-income-label"><strong>{money(figures.income)} {t("received","आय")}</strong><span>{ratio}% {t("spent","खर्च")}</span></div>
           <div className="phase-budget-meter" aria-hidden="true"><span style={{width:Math.min(100,ratio)+"%"}}/>{figures.usual!==null&&<i style={{left:`clamp(2px,${Math.min(100,figures.usual/figures.income*100)}%,calc(100% - 2px))`}}/>}</div>
-          <p><strong>{money(Math.abs(figures.income-s.spent))}</strong> {s.spent>figures.income?t("above income","आय से अधिक"):t("income left","शेष आय")}{s.spent<=figures.income&&` · ${money(Math.floor((figures.income-s.spent)/figures.daysIncludingToday))} ${t("per day","प्रतिदिन")}`}</p>
+          <p><strong>{money(Math.abs(figures.income-s.spent))}</strong> {s.spent>figures.income?t("above income","आय से अधिक"):t("income left","शेष आय")}{!hasBudget&&s.spent<=figures.income&&` · ${money(Math.floor((figures.income-s.spent)/figures.daysIncludingToday))} ${t("per day","प्रतिदिन")}`}</p>
         </div>}
         <div className="phase-summary-foot">
           {hasBudget?<a href="#budgets"><strong data-over={s.left<0||undefined}>{money(Math.abs(s.left))} {s.left<0?t("over budget","बजट से अधिक"):t("left in budget","बजट में शेष")}</strong><small>{t("Monthly budget","मासिक बजट")} · {money(s.budget)}</small></a>
             :<button onClick={openBudget}>{t("Set a monthly budget","मासिक बजट तय करें")}</button>}
-          <span>{figures.daysIncludingToday===1?t("Last day of the month","महीने का अंतिम दिन"):t(`${figures.daysIncludingToday-1} days after today`,`आज के बाद ${figures.daysIncludingToday-1} दिन`)}</span>
+          <span>{hasBudget&&s.left>=0&&<strong>{money(Math.floor(s.left/figures.daysIncludingToday))} {t("per day","प्रतिदिन")}</strong>}
+            {figures.daysIncludingToday===1?t("Last day of the month","महीने का अंतिम दिन"):t(`${figures.daysIncludingToday} days including today`,`आज सहित ${figures.daysIncludingToday} दिन`)}</span>
         </div>
       </section>
       <div className="phase-attention">{queue}</div>

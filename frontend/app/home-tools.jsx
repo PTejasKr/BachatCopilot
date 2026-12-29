@@ -66,11 +66,11 @@ export function LedgerDirectory({type,entries,month,t,hi}) {
     <div className="workspace-heading"><div><h1>{categoryMode?t("Categories","श्रेणियाँ"):t("Merchants","व्यापारी")}</h1>
     <small>{categoryMode?new Date(month+"-01T12:00:00").toLocaleDateString(hi?"hi-IN":"en-IN",{month:"long",year:"numeric"}):t("All time","सभी समय")}</small></div></div>
     <div className="sharing-grid"><section className="card ledger-directory">
-      <label>{categoryMode?t("Find a category","श्रेणी खोजें"):t("Find a merchant","व्यापारी खोजें")}<input name="directory-search" type="search" value={query} onChange={event=>setQuery(event.target.value)}/></label>
+      <label>{categoryMode?t("Find a category","श्रेणी खोजें"):t("Find a merchant","व्यापारी खोजें")}<input name="directory-search" type="search" value={query} onChange={event=>{setQuery(event.target.value);setSelected("");}}/></label>
       <ul>{rows.map(([name,total])=><li key={name}><button className="group-row" aria-pressed={selected===name} onClick={()=>setSelected(name)}>
-        <Icon name={categoryMode?categoryIcons[categories.indexOf(name)]||"dashboard":"wallet"}/><span><strong>{label(name)}</strong><small>{t(`${total.count} entries`,`${total.count} एंट्री`)}</small></span>
+        <Icon name={categoryMode?categoryIcons[categories.indexOf(name)]||"dashboard":"wallet"}/><span><strong>{label(name)}</strong><small>{total.count} {t(total.count===1?"entry":"entries","एंट्री")}</small></span>
         <b>{money(total.amount)}</b><Icon name="arrow" size={14}/></button></li>)}</ul>
       {!rows.length&&<p role="status">{query?t("No matches.","कोई परिणाम नहीं।"):t("Your entries will appear here.","आपकी एंट्री यहाँ दिखेंगी।")}</p>}
-    </section><aside className="card"><h2>{selected||t("Merchant detail","व्यापारी विवरण")}</h2>{selected?<><p>{money(totals.get(selected)?.amount||0)} · {totals.get(selected)?.count||0} {t("entries","एंट्री")}</p><a href={"#activity?"+new URLSearchParams({merchant:selected})}>{t("View all entries","सभी एंट्री देखें")}</a></>:<p>{t("Select a merchant to see their total and open their transactions.","कुल राशि और लेनदेन देखने के लिए व्यापारी चुनें।")}</p>}</aside></div>
+    </section><aside className="card" aria-live="polite"><h2>{selected||t("Merchant detail","व्यापारी विवरण")}</h2>{selected?<><p>{money(totals.get(selected)?.amount||0)} · {totals.get(selected)?.count||0} {t(totals.get(selected)?.count===1?"entry":"entries","एंट्री")}</p><a href={"#activity?"+new URLSearchParams({merchant:selected})}>{t("View all entries","सभी एंट्री देखें")}</a></>:<p>{t("Select a merchant to see their total and open their transactions.","कुल राशि और लेनदेन देखने के लिए व्यापारी चुनें।")}</p>}</aside></div>
   </div>;
 }

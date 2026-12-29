@@ -30,7 +30,7 @@ export default function WorkspacePanel({title,description,view,close,openTools,t
     <header className="section-title workspace-panel-header">
       <div className="workspace-panel-title">
         <h2 id="workspace-panel-title" ref={heading} tabIndex={-1}>{title}</h2>
-        {description && <p>{t(...description)}</p>}
+        {description && view!=="assistant" && <p>{t(...description)}</p>}
       </div>
       <div className="workspace-panel-nav">
         <FeatureHelp key={view} feature={view} t={t} placement="panel"/>

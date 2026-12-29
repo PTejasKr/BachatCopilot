@@ -27,7 +27,8 @@ export default function WorkspaceSettings({data,section,profile,logout,t,hi,mode
   return <div className="phase-stack"><h1>{t("Settings","सेटिंग्स")}</h1><div className="account-settings">
     <nav aria-label={t("Settings sections","सेटिंग अनुभाग")}>
       {sections.map(([id,icon,label])=><a key={id} href={"#settings?section="+id} aria-current={selected===id?"page":undefined}><Icon name={icon}/>{label}</a>)}
-      <button type="button" onClick={logout}>{t("Sign out","साइन आउट")}</button>
+      {profile&&<a href="/app?account=signin">{t("Switch account","खाता बदलें")}</a>}
+      <button type="button" onClick={logout}>{profile?t("Sign out","साइन आउट"):t("Exit workspace","कार्यक्षेत्र छोड़ें")}</button>
     </nav>
     <div className="phase-stack">
       {selected==="general"&&<>

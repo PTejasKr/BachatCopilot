@@ -2,6 +2,12 @@
 import {request} from "./session";
 
 const paths = {
+  rail:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m7-11-3 3 3 3"/></>,
+  people:<><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 7 0 0 1 14 0v1m0-15a3.5 3.5 0 0 1 0 6.5m3 3a6 6 0 0 1 3 5"/></>,
+  store:<><path d="M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 14v6h14v-6m-9 6v-5h4v5"/></>,
+  upload:<path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>,
+  preferences:<><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></>,
+  repeat:<path d="M4 11V9a3 3 0 0 1 3-3h13l-3-3m0 6 3-3m0 7v2a3 3 0 0 1-3 3H4l3 3m0-6-3 3"/>,
   info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>,
   chevron:<path d="m6 9 6 6 6-6"/>,
   logout:<><path d="M10 4H4v16h6m4-12 4 4-4 4m-5-4h9"/></>,

@@ -15,7 +15,7 @@ TOOLS = {
     "xray": "Bill Check",
     "savings": "Savings history",
     "goals": "Savings goals",
-    "assistant": "Voiced Assistant",
+    "assistant": "Ask Sarvam",
 }
 
 
@@ -27,7 +27,7 @@ def check(browser, base, width):
     page.goto(base + "/app#dashboard")
     nav = page.get_by_role("navigation", name="Main navigation")
     dialog = page.locator("dialog.workspace-panel")
-    expect(page.get_by_role("heading", name="Home", exact=True)).to_be_visible(timeout=20000)
+    expect(page.get_by_role("heading", name=re.compile("^Good (morning|afternoon|evening)"))).to_be_visible(timeout=20000)
     expect(nav.get_by_role("link", name="Home")).to_have_attribute("aria-current", "page")
     add_entry = page.get_by_role("button", name="Add" if width < 821 else "Add entry", exact=True)
     add_entry.click()
@@ -83,7 +83,7 @@ def check(browser, base, width):
     expect(page.get_by_role("link", name="Clear category filter")).to_be_visible()
     expect(page.locator(".activity-screen > p strong")).to_have_text(amount)
     page.go_back()
-    expect(page.get_by_role("heading", name="Home", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name=re.compile("^Good (morning|afternoon|evening)"))).to_be_visible()
 
     page.keyboard.press("Control+k")
     expect(dialog.get_by_role("searchbox")).to_be_focused()

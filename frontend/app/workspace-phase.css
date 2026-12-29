@@ -12,7 +12,6 @@
   font-variant-numeric: tabular-nums;
 }
 .phase-workspace .workspace-sidebar { background: #191919; }
-.phase-workspace .workspace-header .brandmark { background: #fafafa; box-shadow: none; border-radius: 10px; }
 .phase-workspace .workspace-main { width: min(100%, 1260px); padding-inline: clamp(22px,4vw,64px); }
 .phase-workspace[data-page="dashboard"] .workspace-nav { padding-top: 12px; }
 .phase-workspace .workspace-nav :is(a,.tool-nav-button) { min-height: 44px; }

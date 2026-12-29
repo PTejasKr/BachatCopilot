@@ -26,7 +26,7 @@ function GoalEditor({ goal, onSave, onCancel, busy, t }) {
     });
   }
 
-  return <form onSubmit={submit}>
+  return <form onSubmit={submit} onChange={() => setError("")}>
     <fieldset disabled={busy}>
       <legend>{goal ? t("Edit savings goal", "बचत लक्ष्य बदलें") : t("New savings goal", "नया बचत लक्ष्य")}</legend>
       <label>{t("Goal name", "लक्ष्य का नाम")}
@@ -83,8 +83,8 @@ export default function SavingsGoals({ state, records, update, openHistory, t })
 
   return <div className="savings-goals">
     <section className="panel">
-      <p>{t("Assign reductions backed by matched payments to a goal. Progress is saved in this browser and represents the amounts you assign.",
-        "मिले हुए भुगतान से पुष्ट कटौतियाँ किसी लक्ष्य में जोड़ें। आपके जोड़े गए हिस्सों की प्रगति इसी ब्राउज़र में सहेजी जाती है।")}</p>
+      <p>{t("Track savings from bills you’ve paid. Assigning savings to a goal doesn’t move money.",
+        "भुगतान किए गए बिलों की बचत अपने लक्ष्य में जोड़ें। इससे पैसे ट्रांसफ़र नहीं होते।")}</p>
       {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
       {showEditor ? <GoalEditor key={editedGoal?.id || "new"} goal={editedGoal} t={t} busy={busy}
         onCancel={goals.length ? () => setEditing(null) : null}
@@ -124,7 +124,7 @@ export default function SavingsGoals({ state, records, update, openHistory, t })
 
     <section className="panel" aria-label={t("Available reductions", "उपलब्ध कटौतियाँ")}>
       <h3>{t("Available reductions", "उपलब्ध कटौतियाँ")}</h3>
-      {available.length === 0 ? <p>{t("There are no unassigned, payment-matched reductions. Save a paid comparison in Bill Check to add one.",
+      {available.length === 0 ? <p>{t("No savings to assign yet. Match a payment in Bill Check and save the comparison.",
         "जोड़ने के लिए भुगतान से पुष्ट कोई कटौती उपलब्ध नहीं है। बिल जाँच में भुगतान वाली तुलना सहेजें।")}</p>
         : <>
           <p><strong>{money(available.reduce((total, row) => total - row.delta_paise, 0))}</strong>
