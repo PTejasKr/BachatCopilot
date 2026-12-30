@@ -32,6 +32,8 @@ import "./activity-capture.css";
 import "./home-parity.css";
 import "./management.css";
 import "./pulse-theme.css";
+import "./sotto-glass.css";
+import { consumeSharedIntent } from "./native-bridge";
 import {billTransition,personalSpending} from "./home-state.mjs";
 import {BillOccurrence,LedgerDirectory} from "./home-tools";
 import ToolsLauncher from "../components/ui/tools-launcher";
@@ -134,6 +136,7 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
   const [chatFiles,setChatFiles]=useState("");
   const [personality,setPersonality]=useState("CFO");
   const [hi,setHi]=useState(false);
+  const [theme,setTheme]=useState("dark");
   const [contentLanguage,setContentLanguage]=useState(null);
   const [log,setLog]=useState(false);
   const [busy,setBusy]=useState(true);
@@ -209,6 +212,31 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
     return ()=>{clearInterval(timer);window.removeEventListener("focus",checkDay);};
   },[]);
   useEffect(()=>{document.documentElement.lang=hi?"hi-IN":"en-IN"},[hi]);
+  useEffect(()=>{
+    try{
+      const saved=localStorage.getItem("bachat.theme.v1");
+      const next=saved==="light"||saved==="dark"?saved:"dark";
+      setTheme(next);
+      document.documentElement.dataset.theme=next;
+    }catch{document.documentElement.dataset.theme="dark";}
+  },[]);
+  function toggleTheme(){
+    const next=theme==="dark"?"light":"dark";
+    setTheme(next);
+    document.documentElement.dataset.theme=next;
+    try{localStorage.setItem("bachat.theme.v1",next);}catch{}
+  }
+  useEffect(()=>{
+    function onShared(event){
+      const detail=event?.detail;
+      if(detail?.text) setLog({method:"text",note:detail.text,text:detail.text});
+    }
+    consumeSharedIntent().then(shared=>{
+      if(shared?.text) setLog({method:"text",note:shared.text,text:shared.text});
+    });
+    window.addEventListener("bachat:shared",onShared);
+    return ()=>window.removeEventListener("bachat:shared",onShared);
+  },[]);
   useEffect(()=>{
     function shortcut(event) {
       if(event.defaultPrevented||event.repeat||document.querySelector("dialog[open]")) return;
@@ -554,6 +582,7 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
           <small>{profile?.email||(sample?"BachatCopilot Demo":"Local workspace")}</small>
           <a href="#settings"><Icon name="preferences"/>{t("Workspace settings","कार्यक्षेत्र सेटिंग्स")}</a>
           <button onClick={openAccess}><Icon name="spark"/>{t("Sarvam access","Sarvam एक्सेस")} · {({demo:profile?t("Off","बंद"):"Demo",live:"Live",byok:"BYOK"})[mode]}</button>
+          <button onClick={toggleTheme}><Icon name={theme==="dark"?"sun":"moon"}/>{theme==="dark"?t("Switch to Light (PULSE)","लाइट मोड (PULSE)"):t("Switch to Dark (Liquid Glass)","डार्क मोड (Liquid Glass)")}</button>
           <button onClick={()=>preference(!hi,personality)}><Icon name="chat"/>{t("Language · English","भाषा · हिन्दी")}</button>
           <a href="#import"><Icon name="upload"/>{t("Import data","डेटा आयात करें")}</a>
           <a href="#help"><Icon name="info"/>{t("Keyboard shortcuts","कीबोर्ड शॉर्टकट")}</a>
@@ -603,7 +632,7 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
       </div>
     </div>
     {error&&<div className="error" role="alert">{error}<button aria-label="Dismiss message" onClick={()=>setError("")}>×</button></div>}
-    {tab==="dashboard"&&<Home data={{...spending,overview}} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} onExpense={openExpense} onIncome={openIncome} queue={<ReviewQueue {...queueProps} preview/>}/>}
+    {tab==="dashboard"&&<Home data={{...spending,overview}} t={t} hi={hi} hasBudget={hasBudget} openBudget={openBudget} onExpense={openExpense} onIncome={openIncome} splits={data?.splits||[]} savingsHistory={data?.savingsHistory||[]} queue={<ReviewQueue {...queueProps} preview/>}/>}
     {tab==="voice"&&<QuickLog catalog={catalog} inline initialDraft={{method:"voice"}} entries={ledger.entries} openReceipt={()=>{location.hash="receipt";}}
       openSplit={splitFromExpense} t={t} hi={hi} close={()=>{location.hash="activity";}} save={saveMovements} mode={mode} openAccess={openAccess}/>}
     {tab==="receipt"&&<div className="phase-stack"><div className="workspace-heading"><h1>{t("Receipt","रसीद")}</h1><a href="#voice">{t("Use voice","आवाज़ का इस्तेमाल करें")}</a></div>
@@ -618,7 +647,7 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
     {tab==="categories"&&<CategoryManager catalog={catalog} expenses={spending.state.entries} income={overview.income} save={update=>updateOverview("catalog",items=>update(items||initialCatalog))} t={t}/>}
     {tab==="merchants"&&<LedgerDirectory type={tab} entries={spending.state.entries} month={month} t={t} hi={hi}/>}
     {tab==="import"&&<div className="phase-stack"><h1>{t("Import","आयात")}</h1><LedgerImport expenses={spending.state.entries} income={overview.income} save={saveMovements} t={t}/><section className="card"><p>{t("Review a bank message, receipt or payment screenshot.","बैंक संदेश, रसीद या भुगतान की तस्वीर जाँचें।")}</p><button onClick={()=>launchTool("intake")}>{t("Open Universal input","सभी इनपुट खोलें")}</button></section></div>}
-    {tab==="settings"&&<WorkspaceSettings data={data} section={settingsSection} openShortcuts={()=>launchTool("help")} profile={profile} logout={logout} t={t} mode={mode} sample={sample} openAccess={openAccess} hi={hi} toggleLanguage={()=>preference(!hi,personality)} switchView={switchView}/>}
+    {tab==="settings"&&<WorkspaceSettings data={data} section={settingsSection} openShortcuts={()=>launchTool("help")} profile={profile} logout={logout} t={t} mode={mode} sample={sample} theme={theme} toggleTheme={toggleTheme} openAccess={openAccess} hi={hi} toggleLanguage={()=>preference(!hi,personality)} switchView={switchView}/>}
     {tab==="checks"&&<><div className="workspace-heading"><h1>{t("Purchase checks","खरीद की जाँच")}</h1></div><ToolsLauncher items={["xray","buy-smart","savings","goals"].map(id=>tools.find(tool=>tool.id===id))} openPanel={launchTool} t={t}/></>}
     {panel&&!budget&&<WorkspacePanel title={panelTitle} description={tools.find(tool=>tool.id===panel.kind)?.description} view={panel.kind} close={closePanel} openTools={isTool(panel.kind) ? ()=>launchTool("tools") : undefined} t={t}>
       {["tools","search"].includes(panel.kind)&&<WorkspaceDirectory key={panel.kind} t={t} searchable={panel.kind==="search"} rows={[...ledger.entries,...overview.income.map(row=>({...row,income:true}))]}

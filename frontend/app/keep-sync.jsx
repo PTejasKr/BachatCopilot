@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Icon, money } from "./ui";
+import { shareToWhatsApp } from "./native-bridge";
 
 const SYNC_KEY = "bachat.keep.sync.v1";
 
@@ -149,6 +150,21 @@ export default function KeepSyncPanel({ data, t, openAssistant }) {
           <button type="button" onClick={copyOnly}>
             <Icon name="check" size={16} />
             {t("Copy note", "नोट कॉपी करें")}
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              const mode = await shareToWhatsApp(`${title}\n\n${noteText}`);
+              if (mode !== "cancelled") markSynced(mode);
+              setStatus(
+                mode === "cancelled"
+                  ? ""
+                  : t("Opened WhatsApp share.", "WhatsApp शेयर खोला गया।")
+              );
+            }}
+          >
+            <Icon name="share" size={16} />
+            {t("WhatsApp group", "WhatsApp समूह")}
           </button>
           {openAssistant && (
             <button type="button" onClick={openAssistant}>

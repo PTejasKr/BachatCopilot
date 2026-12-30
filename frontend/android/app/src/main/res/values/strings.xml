@@ -4,4 +4,7 @@
     <string name="title_activity_main">BachatCopilot</string>
     <string name="package_name">app.bachatcopilot.mobile</string>
     <string name="custom_url_scheme">app.bachatcopilot.mobile</string>
+    <string name="widget_budget_title">Budget Left</string>
+    <string name="widget_splits_title">Splits</string>
+    <string name="widget_alt_title">Alternatives Sourced</string>
 </resources>

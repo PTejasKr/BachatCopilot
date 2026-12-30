@@ -11,6 +11,7 @@ import {addDays,cashFlow} from "./overview-data";
 import {exportActivity} from "./workspace-download";
 import {categoryOf} from "./workspace-catalog";
 import {homeFigures} from "./home-state.mjs";
+import HomeWidgets from "./home-widgets";
 
 export {Trend} from "../components/ui/budget-overview";
 
@@ -90,7 +91,7 @@ function DailySpending({summary,locale,t}) {
   </div>;
 }
 
-export default function Home({data,t,hi,hasBudget,openBudget,onExpense,onIncome,queue}) {
+export default function Home({data,t,hi,hasBudget,openBudget,onExpense,onIncome,queue,splits=[],savingsHistory=[]}) {
   const {state,summary:s,overview}=data;
   const today=`${s.month}-${String(s.day).padStart(2,"0")}`;
   const date=new Date(today+"T12:00:00");
@@ -135,6 +136,7 @@ export default function Home({data,t,hi,hasBudget,openBudget,onExpense,onIncome,
         </div>
       </section>
       <div className="phase-attention">{queue}</div>
+      <HomeWidgets summary={s} hasBudget={hasBudget} splits={splits} savingsHistory={savingsHistory} t={t}/>
       <section className="card phase-categories">
         <div className="section-title"><h2>{t("Spending by category","श्रेणी के अनुसार खर्च")}</h2><a href="#insights">{t("Insights","विश्लेषण")}</a></div>
         {!!categoryRows.length&&<div className="home-ring">
