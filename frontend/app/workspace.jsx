@@ -34,6 +34,7 @@ import "./management.css";
 import "./pulse-theme.css";
 import "./sotto-glass.css";
 import { consumeSharedIntent } from "./native-bridge";
+import bundledLedger from "../generated/ledger.json";
 import {billTransition,personalSpending} from "./home-state.mjs";
 import {BillOccurrence,LedgerDirectory} from "./home-tools";
 import ToolsLauncher from "../components/ui/tools-launcher";
@@ -97,6 +98,33 @@ function summaryState(state,month,sample) {
   if (sample || state.budgets?.[month]) return state;
   const limits = Object.fromEntries(categories.map(category => [category,0]));
   return {...state,budgets:{...state.budgets,[month]:limits}};
+}
+
+function localSummary(state,day){
+  const month=day.slice(0,7);
+  const [yr,mo]=month.split("-").map(Number);
+  const days=new Date(yr,mo,0).getDate();
+  const currentDay=Math.min(Number(day.slice(8,10)),days);
+  const budgets=state.budgets?.[month]||{};
+  const totals=Object.fromEntries(categories.map(c=>[c,0]));
+  const daily=Array(days+1).fill(0);
+  for(const row of state.entries||[]){
+    if(!row.date?.startsWith(month+"-"))continue;
+    const d=Math.min(Math.max(1,Number(row.date.slice(8,10))),days);
+    const amt=Number(row.amount_paise||0);
+    if(totals[row.category]!==undefined)totals[row.category]+=amt;
+    if(d<=currentDay)for(let i=d;i<=days;i++)daily[i]+=amt;
+  }
+  const spent=categories.reduce((s,c)=>s+totals[c],0);
+  const budget=categories.reduce((s,c)=>s+Number(budgets[c]||0),0);
+  return {
+    month,day:currentDay,days,spent,budget,left:budget-spent,pace:0,pace_percent:0,saved:0,daily,
+    categories:categories.map(name=>{
+      const b=Number(budgets[name]||0),sp=totals[name];
+      return {name,spent:sp,budget:b,left:b-sp,percent:b>0?Math.round(sp/b*100):0};
+    }),
+    recurring:{items:[]},
+  };
 }
 
 export default function Workspace({mode,openAccess,profile,logout}) {
@@ -192,8 +220,9 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
           const day=localDay();
           const month=day.slice(0,7);
           const legacy=profile?null:current(legacyKey)?.state;
-          const state=monthlyState(existing?.state || (sample ? (await api("ledger/seed?day="+day)).state : personalLedger(legacy)),month);
-          const fresh={...existing,state,summary:await api("ledger/summary?day="+day,summaryState(state,month,sample)),setupDeferred:existing?.setupDeferred || false,
+          const state=monthlyState(existing?.state || (sample ? await api("ledger/seed?day="+day).then(r=>r.state).catch(()=>bundledLedger.state) : personalLedger(legacy)),month);
+          const summary=await api("ledger/summary?day="+day,summaryState(state,month,sample)).catch(()=>localSummary(summaryState(state,month,sample),day));
+          const fresh={...existing,state,summary,setupDeferred:existing?.setupDeferred || false,
             overview:existing?.overview||initialOverview(sample,day)};
           if (!canceled) {
             if(!profile||!existing)await persist(fresh);
@@ -224,6 +253,8 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
     const next=theme==="dark"?"light":"dark";
     setTheme(next);
     document.documentElement.dataset.theme=next;
+    const meta=document.querySelector('meta[name="theme-color"]');
+    if(meta)meta.setAttribute("content",next==="dark"?"#050507":"#f4f2ec");
     try{localStorage.setItem("bachat.theme.v1",next);}catch{}
   }
   useEffect(()=>{
@@ -277,7 +308,7 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
       const day=localDay();
       const month=day.slice(0,7);
       const state=await update(monthlyState(existing.state,month),month);
-      const summary=await api("ledger/summary?day="+day,summaryState(state,month,sample));
+      const summary=await api("ledger/summary?day="+day,summaryState(state,month,sample)).catch(()=>localSummary(summaryState(state,month,sample),day));
       const next={...existing,state,summary};
       if(proposalId) next.proposals=existing.proposals.filter(proposal=>proposal.id!==proposalId);
       await persist(next);setData(next);setError("");

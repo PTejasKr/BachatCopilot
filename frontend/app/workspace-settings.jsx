@@ -159,8 +159,8 @@ export default function WorkspaceSettings({
                   icon={theme === "dark" ? "moon" : "sun"}
                   title={t("Theme mode", "थीम मोड")}
                   description={theme === "dark"
-                    ? t("Dark · Sotto Liquid Glass (120Hz)", "डार्क · Sotto Liquid Glass (120Hz)")
-                    : t("Light · PULSE Minimal", "लाइट · PULSE मिनिमल")}
+                    ? t("120Hz dark translucent glass", "120Hz डार्क पारदर्शी ग्लास")
+                    : t("Warm cream minimal surface", "क्रीम मिनिमल लाइट मोड")}
                   value={theme === "dark" ? "Liquid Glass" : "PULSE Light"}
                   onClick={toggleTheme}
                 />
@@ -317,7 +317,7 @@ export default function WorkspaceSettings({
                 <Row icon="mic" title={t("Voice entry", "आवाज़ से एंट्री")} href="#voice" />
               </Group>
               <Group title={t("About", "परिचय")}>
-                <Row icon="phone" title={t("App version", "ऐप वर्शन")} value="v1.1.0" />
+                <Row icon="phone" title={t("App version", "ऐप वर्शन")} value="v1.1.1" />
                 <Row icon="chat" title={t("Project documentation", "प्रोजेक्ट दस्तावेज़")} href="https://github.com/PTejasKr/BachatCopilot#readme" />
                 <Row icon="user" title={t("Workspace privacy", "कार्यक्षेत्र गोपनीयता")} href="#settings?section=privacy" />
               </Group>

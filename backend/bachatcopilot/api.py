@@ -1,6 +1,7 @@
 """FastAPI entry point for demo results and live Activa scans."""
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, SecretStr
 from app.sarvam import make_client, request_key, select_key, valid_code
 from app.sarvam.payment_evidence import router as payment_router
@@ -19,6 +20,19 @@ from .translation import router as translation_router
 from .demos import DEMO_IDS, load_demo
 
 app = FastAPI(title="BachatCopilot")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://localhost",
+        "http://localhost",
+        "capacitor://localhost",
+        "http://127.0.0.1:3000",
+        "http://localhost:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(accounts_router)
 app.include_router(sharing_router)
 app.include_router(scans_router)

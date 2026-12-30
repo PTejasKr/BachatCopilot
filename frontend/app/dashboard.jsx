@@ -15,7 +15,7 @@ import HomeWidgets from "./home-widgets";
 
 export {Trend} from "../components/ui/budget-overview";
 
-const overviewColors=["#ff5a1f","#0e0f0c","#d7fe47","#8a8a82","#c8a97e","#ff8f66","#5f635b"];
+const overviewColors=["var(--cat-0, #ff5a1f)","var(--cat-1, #7aa2ff)","var(--cat-2, #8ef0c5)","var(--cat-3, #c4b5fd)","var(--cat-4, #f5d547)","var(--cat-5, #ff94a8)","var(--cat-6, #9aa4b2)"];
 
 function ExpenseRows({rows,hi,onExpense,onIncome,grouped=false,selection,onSelect}) {
   return rows.map(row=>{
@@ -83,8 +83,9 @@ function DailySpending({summary,locale,t}) {
   const peak=Math.max(1,...values);
   const dateFor=value=>summary.month+"-"+String(value).padStart(2,"0");
   const dateLabel=value=>new Date(dateFor(value)+"T12:00:00").toLocaleDateString(locale,{month:"short",day:"numeric"});
+  const barHeight=amount=>amount<=0?10:Math.max(22,Math.round(Math.pow(amount/peak,0.38)*100));
   return <div className="daily-spending">
-    <div className="daily-spending-bars" aria-hidden="true">{values.map((amount,index)=><i key={index} data-selected={index+1===day||undefined} style={{height:Math.max(4,amount/peak*100)+"%"}}/>)}</div>
+    <div className="daily-spending-bars" aria-hidden="true">{values.map((amount,index)=><i key={index} data-zero={amount<=0||undefined} data-selected={index+1===day||undefined} style={{height:barHeight(amount)+"%"}}/>)}</div>
     <footer><select aria-label={t("Daily spending","दैनिक खर्च")} value={day} onChange={event=>setSelected(Number(event.target.value))}>
       {values.map((_,index)=><option key={index} value={index+1}>{dateLabel(index+1)}</option>)}
     </select><a href={`#activity?day=${dateFor(day)}&type=expense`} aria-label={dateLabel(day)+" · "+money(values[day-1])+" · "+t("View expenses","खर्च देखें")}>{money(values[day-1])} <Icon name="arrow" size={14}/></a></footer>
