@@ -14,7 +14,7 @@ import {homeFigures} from "./home-state.mjs";
 
 export {Trend} from "../components/ui/budget-overview";
 
-const overviewColors=["#f6d653","#2c6be7","#a9eb46","#afa2e4","#fb6c2b","#fa9fa4","#a4a4a4"];
+const overviewColors=["#ff5a1f","#0e0f0c","#d7fe47","#8a8a82","#c8a97e","#ff8f66","#5f635b"];
 
 function ExpenseRows({rows,hi,onExpense,onIncome,grouped=false,selection,onSelect}) {
   return rows.map(row=>{

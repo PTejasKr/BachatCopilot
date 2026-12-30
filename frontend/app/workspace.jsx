@@ -23,6 +23,7 @@ import SharedLedger from "./shared-ledger";
 import SharingGroups from "./sharing-groups";
 import {initialCatalog} from "./workspace-catalog";
 import LedgerImport from "./ledger-import";
+import KeepSyncPanel from "./keep-sync";
 import OverviewRecords from "./overview-records";
 import {addDays,initialOverview} from "./overview-data";
 import {Icon,api,categories,hiCategories,localDay,money} from "./ui";
@@ -30,6 +31,7 @@ import "./workspace-phase.css";
 import "./activity-capture.css";
 import "./home-parity.css";
 import "./management.css";
+import "./pulse-theme.css";
 import {billTransition,personalSpending} from "./home-state.mjs";
 import {BillOccurrence,LedgerDirectory} from "./home-tools";
 import ToolsLauncher from "../components/ui/tools-launcher";
@@ -55,6 +57,7 @@ const tools=[
   {id:"xray",icon:"scan",label:["Bill Check","बिल जाँच"],description:["Check a quote or paid invoice","अनुमान या भुगतान किया गया बिल जाँचें"]},
   {id:"savings",icon:"wallet",label:["Savings history","बचत का इतिहास"],description:["Review paid invoice comparisons","भुगतान वाले बिलों की तुलना देखें"]},
   {id:"goals",icon:"leaf",label:["Savings goals","बचत के लक्ष्य"],description:["Set targets and assign payment-matched savings","लक्ष्य तय करें और पुष्ट बचत जोड़ें"]},
+  {id:"keep-sync",icon:"upload",label:["Sync to Keep","Keep में सिंक"],description:["Send a formatted budget & bills note to Google Keep","बजट और बिल का नोट Google Keep में भेजें"]},
   {id:"assistant",icon:"spark",label:["Ask Sarvam","Sarvam से पूछें"],description:["Ask about your money or hear a briefing","अपने पैसों के बारे में पूछें या सार सुनें"]},
 ];
 const isTab = id => tabs.some(([key]) => key === id);
@@ -529,7 +532,7 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
   const panelTitle=panel && ({occurrence:t("Review payment","भुगतान जाँचें"),help:t("Workspace help","कार्यक्षेत्र सहायता"),add:t("Add entry","एंट्री जोड़ें"),search:t("Search workspace","कार्यक्षेत्र खोजें"),intake:t("Universal input","सभी तरह के इनपुट"),"buy-smart":t("Buy Smart","स्मार्ट खरीद"),assistant:t("Ask Sarvam","Sarvam से पूछें"),expense:t("Expense details","खर्च का विवरण"),
     category:t("Category details","श्रेणी का विवरण"),review:t("Review budget change","बजट बदलाव की समीक्षा"),
     income:t("Income records","आय के रिकॉर्ड"),bills:t("Bill calendar","बिल कैलेंडर"),tools:t("Explore workspace","कार्यक्षेत्र देखें"),
-    split:t("Split a bill","बिल बाँटें"),savings:t("Savings history","बचत का इतिहास"),goals:t("Savings goals","बचत के लक्ष्य"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
+    split:t("Split a bill","बिल बाँटें"),savings:t("Savings history","बचत का इतिहास"),goals:t("Savings goals","बचत के लक्ष्य"),"keep-sync":t("Sync to Keep Notes","Keep Notes में सिंक"),xray:t("Bill Check","बिल जाँच")})[panel.kind];
   return <div className="workspace-shell phase-workspace" data-page={tab} data-rail={compact?"compact":undefined}>
     <a className="phase-skip" href="#workspace-content" onClick={event=>{event.preventDefault();document.getElementById("workspace-content")?.focus();}}>{t("Skip to content","मुख्य सामग्री पर जाएँ")}</a>
     <aside className="workspace-sidebar">
@@ -646,6 +649,7 @@ function LedgerWorkspace({profile,logout,sample,mode,openAccess,switchView,start
         remove={id=>updateSavingsHistory(records=>records.filter(row=>row.id!==id))}/>}
       {panel.kind==="goals"&&<SavingsGoals state={data.savingsGoals} records={data.savingsHistory||[]} update={updateSavingsGoals}
         openHistory={()=>launchTool("savings")} t={t}/>}
+      {panel.kind==="keep-sync"&&<KeepSyncPanel data={data} t={t} openAssistant={()=>openAssistant()}/>}
       {panel.kind==="assistant"&&<Assistant items={conversation} appendTurn={appendTurn} decideTurn={decideTurn} switchChat={switchChat} threads={chat.threads} data={data} profile={profile} chatFiles={chatFiles} setChatFiles={setChatFiles} attachment={attachment} pending={proposals} personality={personality} language={hi?"hi-IN":"en-IN"} target={contentLanguage} snapshot={assistantSnapshot} summary={spending.summary} hasBudget={hasBudget} autoBrief={panel.autoBrief} subject={panel.subject}
         onPersonality={next=>preference(hi,next)} mode={mode} openAccess={()=>{closePanel();openAccess();}} t={t}
         />}

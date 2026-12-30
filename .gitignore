@@ -6,7 +6,15 @@ __pycache__/
 .pytest_cache/
 frontend/node_modules/
 frontend/.next/
+frontend/out/
 frontend/generated/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/.gradle/
+frontend/android/.idea/
+frontend/android/local.properties
+frontend/android/app/src/main/assets/public/
+frontend/android/capacitor-cordova-android-plugins/
 PRODUCT_PLAN.md
 
 frontend/public/judge-assets/

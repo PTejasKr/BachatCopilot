@@ -57,6 +57,7 @@ export default function WorkspaceSettings({data,section,profile,logout,t,hi,mode
         <Row icon="mic" title={t("Live AI requests","लाइव AI अनुरोध")} description={t("Sarvam processes the voice, documents or ledger context used by the live feature you choose.","Sarvam चुनी गई लाइव सुविधा के लिए आवाज़, दस्तावेज़ या खाते की जानकारी संसाधित करता है।")}/>
       </Group></>}
       {selected==="data"&&<Group title={t("Import and export","आयात और निर्यात")}>
+        <Row icon="upload" title={t("Sync to Keep Notes","Keep Notes में सिंक")} description={t("Share or copy a formatted budget and bills note to Google Keep.","बजट और बिल का नोट Google Keep में भेजें या कॉपी करें।")} href="#keep-sync"/>
         <Row icon="plus" title={t("Import data","डेटा आयात करें")} description={t("Review CSV rows before importing them.","आयात से पहले CSV पंक्तियाँ जाँचें।")} href="#import"/>
         <Row icon="wallet" title={t("Export as CSV","CSV निर्यात करें")} description={t("Download all income and expense rows for a spreadsheet.","स्प्रेडशीट के लिए सभी आय और खर्च डाउनलोड करें।")} onClick={()=>exportActivity([...data.state.entries,...data.overview.income.map(row=>({...row,income:true}))])}/>
         <Row icon="wallet" title={t("Export as JSON","JSON निर्यात करें")} description={t("Save a copy of this workspace, including notes and saved attachments.","नोट और सहेजी गई फ़ाइलों सहित कार्यक्षेत्र की कॉपी रखें।")} onClick={()=>exportWorkspace(data)}/>

@@ -1,7 +1,8 @@
+const apiOrigin = (process.env.NEXT_PUBLIC_API_ORIGIN || "").replace(/\/$/, "");
 const guestStorage="bachat.guest.access.v1";
 function storage(){
   const query=new URLSearchParams(location.search);
-  return location.pathname!=="/app"||["demo","guest","code"].some(key=>query.has(key))?guestStorage:"bachat.access.v1";
+  return !location.pathname.startsWith("/app")||["demo","guest","code"].some(key=>query.has(key))?guestStorage:"bachat.access.v1";
 }
 
 export function access() {
@@ -19,5 +20,6 @@ export function request(path, {offline = false, ...options} = {}) {
   const headers = new Headers(options.headers);
   if (!offline && mode === "live") headers.set("X-Access-Code", value);
   if (!offline && mode === "byok") headers.set("X-Sarvam-Api-Key", value);
-  return fetch(path, {...options, headers, cache: "no-store"});
+  const url = path.startsWith("/") ? apiOrigin + path : path;
+  return fetch(url, {...options, headers, cache: "no-store"});
 }

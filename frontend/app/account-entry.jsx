@@ -3,8 +3,9 @@ import BrandMark from "./brand-mark";
 import {useState} from "react";
 import "./account-entry.css";
 
+const apiOrigin = (process.env.NEXT_PUBLIC_API_ORIGIN || "").replace(/\/$/, "");
 export async function accountRequest(path,body,method){
-  const response=await fetch("/api/sharing/"+path,{method:method||(body===undefined?"GET":"POST"),cache:"no-store",credentials:"same-origin",
+  const response=await fetch(apiOrigin+"/api/sharing/"+path,{method:method||(body===undefined?"GET":"POST"),cache:"no-store",credentials:apiOrigin?"include":"same-origin",
     ...(body!==undefined&&{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
   const data=await response.json().catch(()=>null);
   if(!data){

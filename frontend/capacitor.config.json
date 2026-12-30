@@ -1,0 +1,13 @@
+{
+  "appId": "app.bachatcopilot.mobile",
+  "appName": "BachatCopilot",
+  "webDir": "out",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": ["bachatcopilot-43vn.onrender.com"]
+  },
+  "android": {
+    "backgroundColor": "#f4f2ec"
+  }
+}
